@@ -1,3 +1,4 @@
+import { Atmosphere, defaults } from "./atmosphere.js";
 import { importGLB } from "./assets.js";
 import { expedition } from "./examples.js";
 import {
@@ -120,6 +121,25 @@ grid.position.y = -2;
 grid.material.transparent = true;
 grid.material.opacity = 0.19;
 world.add(floor, grid);
+const air = new Atmosphere(world, key, fill);
+$("skyOpen").onclick = () => {
+  const s = list[0]?.sky || defaults;
+  for (const k of Object.keys(defaults))
+    $(k)[k === "water" ? "checked" : "value"] = s[k];
+  $("skyPanel").showModal();
+};
+$("setSky").onclick = () => {
+  const sky = {};
+  for (const k of Object.keys(defaults))
+    sky[k] =
+      k === "water" ? $(k).checked : k === "weather" ? $(k).value : +$(k).value;
+  settings({ sky });
+  $("skyPanel").close();
+};
+$("noSky").onclick = () => {
+  settings({ sky: undefined });
+  $("skyPanel").close();
+};
 const studioEnvironment = world.environment;
 let hdr = null,
   previousHDR,
@@ -177,6 +197,7 @@ function extras() {
     $("placement").value = "";
   }
   key.shadow.camera.updateProjectionMatrix();
+  air.configure(a?.sky, hdr, s ? s.radius * 64 : 140);
 }
 world.add(key.target);
 function settings(changes) {
@@ -540,7 +561,7 @@ function panel() {
     add(a.type, {
       ...Object.fromEntries(
         Object.entries(a).filter(
-          ([k]) => !["id", "region", "skyHDR", "exposure"].includes(k),
+          ([k]) => !["id", "region", "sky", "skyHDR", "exposure"].includes(k),
         ),
       ),
       role: a.role === "Player" ? "Prop" : a.role,
@@ -553,6 +574,7 @@ function panel() {
       next[0] = {
         ...next[0],
         region: a.region,
+        sky: a.sky,
         skyHDR: a.skyHDR,
         exposure: a.exposure,
         light: a.light,
@@ -1254,6 +1276,7 @@ function frame(ms) {
           0.12 * Math.sin(t * 3 - i * 0.6)),
     );
   streamFrame();
+  air.frame(playing ? player.position : orbit.target, t, dt);
   r.render(world, cam);
 }
 let pick = null,

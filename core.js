@@ -1,3 +1,4 @@
+import { validateSky } from "./atmosphere.js";
 import { decode } from "./raw.js";
 import { validMaps } from "./surface.js";
 import { terrain } from "./landscape.js";
@@ -67,6 +68,7 @@ export function validate(list) {
     );
     ids.add(a.id);
     validateEdits(a.edits);
+    if (a.sky !== undefined) validateSky(a.sky);
     if (a.raw !== undefined) {
       if (a.type !== "Box") throw Error("GLB type");
       decode(a.raw).dispose();
