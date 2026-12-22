@@ -12,7 +12,10 @@ const $ = (id) => document.getElementById(id),
   view = $("view"),
   standalone = JSON.parse($("data").textContent),
   template = document.documentElement.outerHTML;
-const r = new T.WebGLRenderer({ canvas: view, antialias: true, alpha: true });
+const gpu = globalThis.monegiGraphics;
+const r =
+  gpu?.renderer ||
+  new T.WebGLRenderer({ canvas: view, antialias: true, alpha: true });
 r.setPixelRatio(Math.min(devicePixelRatio, 2));
 r.shadowMap.enabled = true;
 r.shadowMap.type = T.PCFSoftShadowMap;
@@ -24,7 +27,14 @@ const world = new T.Scene(),
   tool = new TransformControls(cam, view),
   root = new T.Group();
 world.add(root, tool.getHelper());
-const pm = new T.PMREMGenerator(r);
+if (gpu) {
+  document.querySelector("footer strong").textContent = r.backend
+    .isWebGPUBackend
+    ? "● WEBGPU"
+    : "● WEBGL 2 FALLBACK";
+  r.shadowMap.type = T.PCFShadowMap;
+}
+const pm = new (gpu?.PMREMGenerator || T.PMREMGenerator)(r);
 world.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
 world.environmentIntensity = 0.63;
 pm.dispose();
@@ -44,7 +54,48 @@ Object.assign(key.shadow.camera, {
   bottom: -12,
 });
 key.shadow.normalBias = 0.018;
-light(0x9adaff, 4, -4, 3, -4);
+const fill = light(0x9adaff, 4, -4, 3, -4);
+const looks = {
+  studio: [0xffeedb, 3, 0x9adaff, 4, 1.22, 0.63, null],
+  day: [0xfff3cc, 3.4, 0x9ac8ff, 1.2, 1.15, 0.7, 0xb8dafa],
+  dusk: [0xff8746, 4.1, 0xb180ff, 2.6, 1, 0.32, 0xa77489],
+  night: [0x71aaff, 1.4, 0x645aff, 2.9, 0.91, 0.16, 0x101831],
+};
+function lighting() {
+  const name = list[0]?.light || "studio";
+  $("lighting").value = name;
+  const [c, k, f, l, e, a, sky] = looks[name];
+  key.color.set(c);
+  key.intensity = k;
+  fill.color.set(f);
+  fill.intensity = l;
+  world.background = sky ? new T.Color(sky) : null;
+  world.fog = sky ? new T.FogExp2(sky, 0.012) : null;
+  world.environmentIntensity = a;
+  r.toneMappingExposure = e;
+  grid.visible = !list.some((o) => o.type === "Terrain");
+}
+$("lighting").onchange = () => {
+  if (list.length)
+    commit(list.map((o) => ({ ...o, light: $("lighting").value })));
+};
+$("land").onclick = () => {
+  if (list.some((a) => a.type === "Terrain")) {
+    selected = list.findIndex((a) => a.type === "Terrain");
+    refresh();
+    focus();
+    return;
+  }
+  const old = selected;
+  add("Terrain", { color: "#ffffff", y: -2, rough: 1, metal: 0, seed: 42 });
+  selected = old;
+  refresh();
+  focus();
+  if (list[0]?.light === undefined) {
+    $("lighting").value = "day";
+    $("lighting").onchange();
+  }
+};
 const floor = new T.Mesh(
     new T.PlaneGeometry(100, 100),
     new T.ShadowMaterial({ opacity: 0.45 }),
@@ -84,6 +135,7 @@ function focus() {
           .length()
       : 6;
   orbit.target.copy(o?.position || new T.Vector3());
+  if (o && current().type === "Terrain") d = 64;
   cam.position
     .copy(orbit.target)
     .add(
@@ -116,6 +168,7 @@ function controls() {
     b.classList.toggle("active", b.id === mode || (b.id === "wire" && wire));
 }
 function refresh() {
+  lighting();
   updateTarget();
   tool.detach();
   for (let o of root.children) {
@@ -278,6 +331,8 @@ function panel() {
   }
   title("INSPECTOR　/　" + a.type);
   field(p, "이름", "id", "text");
+  if (a.type === "Terrain")
+    field(p, "시드", "seed", "number", a.seed ?? 42).step = 1;
   let actions = row();
   button(actions, "복제", () =>
     add(a.type, {

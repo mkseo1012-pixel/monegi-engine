@@ -1,3 +1,4 @@
+import { terrain } from "./landscape.js";
 import { mannequin, humanRig } from "./rig.js";
 import { sculpt, validateEdits } from "./mesh.js";
 import * as T from "three";
@@ -11,6 +12,7 @@ export const types = [
   "Sketch",
   "Vase",
   "Human",
+  "Terrain",
 ];
 export const roles = [
   "Prop",
@@ -61,6 +63,13 @@ export function validate(list) {
     );
     ids.add(a.id);
     validateEdits(a.edits);
+    if (a.seed !== undefined)
+      check(Number.isInteger(a.seed) && Math.abs(a.seed) < 1e7, "Invalid seed");
+    if (a.light !== undefined)
+      check(
+        ["studio", "dusk", "day", "night"].includes(a.light),
+        "Invalid light",
+      );
     if (a.finish !== undefined)
       check(
         a.type === "Rocket" &&
@@ -168,6 +177,7 @@ export function validate(list) {
     list.filter((a) => a.role === "Player").length <= 1,
     "Only one Player allowed",
   );
+  check(list.filter((a) => a.type === "Terrain").length <= 2, "최대 지형 2개");
   return list;
 }
 export function apply(scene, commands) {
@@ -302,6 +312,9 @@ function rocket() {
 export function model(a) {
   let g;
   switch (a.type) {
+    case "Terrain":
+      g = terrain(a.seed);
+      break;
     case "Human":
       g = mannequin();
       break;
@@ -339,7 +352,7 @@ export function model(a) {
       );
       break;
   }
-  g.center();
+  if (a.type !== "Terrain") g.center();
   sculpt(g, a.edits);
   g.computeBoundingBox();
   const mat = (color, metalness, roughness) =>
@@ -351,6 +364,7 @@ export function model(a) {
       side: T.DoubleSide,
     });
   let m = mat(a.color, a.metal, a.rough);
+  if (a.type === "Terrain") m.vertexColors = true;
   if (a.type === "Rocket")
     m = [
       m,

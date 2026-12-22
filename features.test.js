@@ -74,3 +74,8 @@ test("agent can only edit selected fields, not rename, delete or inject invalid 
   );
   assert.equal(local(target(a), "20% 키워줘").sx, 1.2);
 });
+import { height } from "./landscape.js";
+test("terrain preserves spawn area and varies by seed", () => {
+  assert.equal(Math.abs(height(2, 3, 5)), 0);
+  assert.notEqual(height(60, 45, 1), height(60, 45, 2));
+});
