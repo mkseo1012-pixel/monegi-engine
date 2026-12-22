@@ -1,3 +1,4 @@
+import { labels, pose, solveIK, sample } from "./rig.js";
 import { stamp, makeStamp } from "./mesh.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -191,6 +192,11 @@ types
       () => add(t),
     ),
   );
+button($("add"), "인체", () =>
+  add("Human", { human: true, bones: 15, color: "#68c5ba" }),
+);
+let playhead = 0,
+  animating = false;
 function panel() {
   let tree = $("tree"),
     p = $("props"),
@@ -217,6 +223,14 @@ function panel() {
     b.querySelector("em").textContent = v.id;
     b.ondblclick = focus;
   });
+  $("timeline").hidden = !a?.bones || playing;
+  $("marks").replaceChildren();
+  for (let k of a?.keys || [])
+    button($("marks"), "◆ " + k.t, () => {
+      playhead = k.t;
+      $("time").value = k.t;
+      edit({ pose: k.pose });
+    });
   if (!a) return;
   function title(t) {
     p.insertAdjacentHTML("beforeend", "<h4>" + t + "</h4>");
@@ -309,6 +323,11 @@ function panel() {
   p.append(sel);
   title("RIG　/　자동 스키닝");
   let bar = row();
+  if (!a.human)
+    button(bar, "인체 맞춤", () => {
+      mode = "rig";
+      edit({ bones: 15, human: true, pose: [], keys: [] });
+    });
   button(
     bar,
     a.bones ? "뼈대 표시" : "자동 리깅",
@@ -335,16 +354,37 @@ function panel() {
     button(bar, "해제", () => {
       preview = false;
       mode = "orbit";
-      edit({ bones: 0, pose: [] });
+      edit({ bones: 0, pose: [], human: false, keys: [] });
     });
-    let count = field(p, "관절 수", "bones");
-    count.step = 1;
-    count.min = 1;
-    count.max = 10;
+    if (a.human) {
+      title("IK · 관절 기준 X / Y");
+      const limb = document.createElement("select");
+      for (let i of [3, 6, 9, 12]) limb.add(new Option(labels[i + 2], i));
+      p.append(limb);
+      let line = row();
+      let x = field(line, "X", "", "number", -0.8, () => {}),
+        y = field(line, "Y", "", "number", -0.6, () => {});
+      button(line, "IK", () =>
+        edit({
+          pose: solveIK(
+            object().geometry,
+            +limb.value,
+            +x.value,
+            +y.value,
+            a.pose,
+          ),
+        }),
+      );
+    } else {
+      let count = field(p, "관절 수", "bones");
+      count.step = 1;
+      count.min = 1;
+      count.max = 10;
+    }
     for (let i = 0; i < a.bones; i++) {
       let input = field(
         p,
-        "관절 " + (i + 1),
+        a.human ? labels[i] : "관절 " + (i + 1),
         "",
         "range",
         a.pose[i] || 0,
@@ -355,8 +395,8 @@ function panel() {
           edit({ pose });
         },
       );
-      input.min = -90;
-      input.max = 90;
+      input.min = -180;
+      input.max = 180;
       input.step = 1;
       input.value = a.pose[i] || 0;
       input.oninput = () =>
@@ -734,13 +774,49 @@ function tick(dt, t) {
   cam.position.copy(p).add(new T.Vector3(0, 10, 12));
   cam.lookAt(p);
 }
+function keyframe(remove) {
+  const a = current(),
+    keys = (a.keys || []).filter((k) => k.t !== playhead);
+  if (!remove) keys.push({ t: playhead, pose: a.pose });
+  edit({ keys: keys.sort((a, b) => a.t - b.t) });
+}
+$("key").onclick = () => keyframe(false);
+$("delkey").onclick = () => keyframe(true);
+$("time").oninput = (e) => {
+  playhead = +e.target.value;
+  $("clock").textContent = playhead.toFixed(1) + "s";
+  if (current()?.keys?.length)
+    pose(object(), sample(current().keys, playhead, current().bones));
+};
+$("time").onchange = () => {
+  if (current()?.keys?.length)
+    edit({ pose: sample(current().keys, playhead, current().bones) });
+};
+$("anim").onclick = () => {
+  if (!(current()?.keys?.length > 1))
+    return alert("서로 다른 시간에 키를 두 개 이상 추가하세요.");
+  animating = !animating;
+  $("anim").textContent = animating ? "Ⅱ" : "▶";
+  if (!animating) pose(object(), current().pose);
+};
 let prev = 0;
 function frame(ms) {
   let t = ms / 1000,
     dt = Math.min(0.05, t - prev);
   prev = t;
+  if (playing || animating)
+    list.forEach((a, i) => {
+      if (a.keys?.length > 1 && (playing || i === selected)) {
+        const at = t % a.keys.at(-1).t;
+        pose(root.children[i], sample(a.keys, at, a.bones));
+        if (!playing) {
+          $("time").value = at;
+          $("clock").textContent = at.toFixed(1) + "s";
+        }
+      }
+    });
   if (playing) tick(dt, t);
-  else if (preview && object()?.skeleton)
+  else if (!animating && preview && object()?.skeleton)
     object().skeleton.bones.forEach(
       (b, i) =>
         (b.rotation.z =

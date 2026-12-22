@@ -18,3 +18,26 @@ test("sculpt operations persist on rebuild", () => {
     );
   }
 });
+import { sample, solveIK } from "./rig.js";
+test("right hand IK reaches local target, animation blends angles", () => {
+  const o = model(item("Human", "T", { bones: 15, human: true }));
+  const a = solveIK(o.geometry, 6, 0.6, -0.6);
+  o.skeleton.bones.forEach((b, i) => (b.rotation.z = (a[i] * Math.PI) / 180));
+  const w = (i) => o.skeleton.bones[i].getWorldPosition(new Vector3());
+  assert.ok(
+    w(8)
+      .sub(w(6))
+      .distanceTo(new Vector3(0.6, -0.6, 0)) < 0.001,
+  );
+  assert.deepEqual(
+    sample(
+      [
+        { t: 0, pose: [0] },
+        { t: 2, pose: [90] },
+      ],
+      1,
+      1,
+    ),
+    [45],
+  );
+});

@@ -1,3 +1,4 @@
+import { mannequin, humanRig } from "./rig.js";
 import { sculpt, validateEdits } from "./mesh.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -9,6 +10,7 @@ export const types = [
   "Crystal",
   "Sketch",
   "Vase",
+  "Human",
 ];
 export const roles = ["Prop", "Player", "Pickup", "Wall", "Hazard"];
 function check(ok, msg) {
@@ -51,6 +53,22 @@ export function validate(list) {
     );
     ids.add(a.id);
     validateEdits(a.edits);
+    if (a.keys !== undefined)
+      check(
+        Array.isArray(a.keys) &&
+          a.keys.length <= 101 &&
+          a.keys.every(
+            (k, i) =>
+              Number.isFinite(k.t) &&
+              k.t >= 0 &&
+              k.t <= 10 &&
+              (!i || k.t > a.keys[i - 1].t) &&
+              Array.isArray(k.pose) &&
+              k.pose.length <= 15 &&
+              k.pose.every((v) => Number.isFinite(v) && Math.abs(v) <= 180),
+          ),
+        "Invalid animation",
+      );
     check(
       typeof a.color === "string" && /^#[a-f0-9]{6}$/i.test(a.color),
       "Invalid color",
@@ -91,9 +109,9 @@ export function validate(list) {
     }
     check(
       Number.isInteger(a.bones) &&
-        a.bones <= 10 &&
+        (a.human ? a.bones === 15 : a.bones <= 10) &&
         Array.isArray(a.pose) &&
-        a.pose.length <= 10 &&
+        a.pose.length <= 15 &&
         a.pose.every((v) => Number.isFinite(v) && Math.abs(v) <= 180),
       "Invalid rig",
     );
@@ -255,6 +273,9 @@ function rocket() {
 export function model(a) {
   let g;
   switch (a.type) {
+    case "Human":
+      g = mannequin();
+      break;
     case "Rocket":
       g = rocket();
       break;
@@ -314,7 +335,8 @@ export function model(a) {
     m.emissiveIntensity = 0.36;
   }
   let obj;
-  if (a.bones) {
+  if (a.human) obj = humanRig(g, m, a);
+  else if (a.bones) {
     const n = a.bones,
       p = g.attributes.position,
       idx = [],
