@@ -1,3 +1,4 @@
+import { harbor } from "./harbor.js";
 import { bake, lights } from "./illumination.js";
 import { logic, editor } from "./logic.js";
 import { connect } from "./online.js";
@@ -262,6 +263,12 @@ function settings(changes) {
 function region(changes) {
   settings({ region: { ...list[0].region, ...changes } });
 }
+$("harbor").onclick = () => {
+  commit(harbor(), 0);
+  focus();
+  cam.position.set(5, 4, 11);
+  orbit.update();
+};
 $("expedition").onclick = () => {
   commit(expedition(), 0);
   focus();
@@ -1405,7 +1412,7 @@ function tick(dt, t) {
       }
     }
   }
-  runRules(dt, score, player, trigger);
+  if (!over) runRules(dt, score, player, trigger);
   session?.tick(t, p);
   const map = $("map").getContext("2d");
   map.clearRect(0, 0, 124, 124);
