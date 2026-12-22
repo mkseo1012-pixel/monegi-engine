@@ -1,0 +1,14 @@
+[
+  {
+    "op": "add",
+    "type": "Ring",
+    "id": "Gate",
+    "values": { "x": 2, "y": 0, "z": -3, "color": "#87f0cf", "metal": 0.7 }
+  },
+  {
+    "op": "add",
+    "type": "Box",
+    "id": "Lava",
+    "values": { "role": "Hazard", "x": -2, "y": -1, "z": 2, "color": "#fa4010" }
+  }
+]

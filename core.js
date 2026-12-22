@@ -1,0 +1,348 @@
+import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+export const types = [
+  "Rocket",
+  "Box",
+  "Sphere",
+  "Ring",
+  "Crystal",
+  "Sketch",
+  "Vase",
+];
+export const roles = ["Prop", "Player", "Pickup", "Wall", "Hazard"];
+function check(ok, msg) {
+  if (!ok) throw Error(msg);
+}
+export function item(type, id, patch = {}) {
+  return {
+    type,
+    id,
+    color: "#ff633f",
+    x: 0,
+    y: 0,
+    z: 0,
+    rx: 0,
+    ry: 0,
+    rz: 0,
+    sx: 1,
+    sy: 1,
+    sz: 1,
+    metal: 0.36,
+    rough: 0.32,
+    depth: 0.45,
+    bones: 0,
+    pose: [],
+    role: "Prop",
+    ...patch,
+  };
+}
+export function validate(list) {
+  check(Array.isArray(list) && list.length <= 128, "Maximum 128 objects");
+  const ids = new Set();
+  for (const a of list) {
+    check(
+      types.includes(a.type) && roles.includes(a.role),
+      "Invalid type / role",
+    );
+    check(
+      typeof a.id === "string" && /^[\w -]{1,48}$/.test(a.id) && !ids.has(a.id),
+      "Invalid or duplicate ID",
+    );
+    ids.add(a.id);
+    check(
+      typeof a.color === "string" && /^#[a-f0-9]{6}$/i.test(a.color),
+      "Invalid color",
+    );
+    for (let k of [
+      "x",
+      "y",
+      "z",
+      "rx",
+      "ry",
+      "rz",
+      "sx",
+      "sy",
+      "sz",
+      "metal",
+      "rough",
+      "depth",
+      "bones",
+    ]) {
+      const v = a[k],
+        scale = k.startsWith("s");
+      check(
+        Number.isFinite(v) &&
+          v >=
+            (scale || k === "depth"
+              ? 0.02
+              : ["metal", "rough", "bones"].includes(k)
+                ? 0
+                : -1000) &&
+          v <=
+            (scale || k === "depth"
+              ? 20
+              : ["metal", "rough"].includes(k)
+                ? 1
+                : 1000),
+        "Invalid " + k,
+      );
+    }
+    check(
+      Number.isInteger(a.bones) &&
+        a.bones <= 10 &&
+        Array.isArray(a.pose) &&
+        a.pose.length <= 10 &&
+        a.pose.every((v) => Number.isFinite(v) && Math.abs(v) <= 180),
+      "Invalid rig",
+    );
+    if (["Sketch", "Vase"].includes(a.type)) {
+      check(
+        Array.isArray(a.points) &&
+          a.points.length >= 3 &&
+          a.points.length <= 256 &&
+          a.points.every(
+            (p) =>
+              Array.isArray(p) &&
+              p.length === 2 &&
+              p.every((v) => Number.isFinite(v) && Math.abs(v) <= 10),
+          ),
+        "Invalid points",
+      );
+      check(
+        Math.abs(T.ShapeUtils.area(a.points.map((p) => new T.Vector2(...p)))) >
+          0.001 || a.type === "Vase",
+        "Draw a wider outline",
+      );
+    }
+  }
+  check(
+    list.filter((a) => a.role === "Player").length <= 1,
+    "Only one Player allowed",
+  );
+  return list;
+}
+export function apply(scene, commands) {
+  let next = structuredClone(scene);
+  for (let c of Array.isArray(commands) ? commands : [commands]) {
+    let i = next.findIndex((a) => a.id === c.id);
+    if (c.op === "add") next.push(item(c.type, c.id, c.values));
+    else if (c.op === "clear") next = [];
+    else if (i < 0) throw Error("Unknown ID");
+    else if (c.op === "set") next[i] = { ...next[i], ...c.values };
+    else if (c.op === "remove") next.splice(i, 1);
+    else throw Error("Unknown operation");
+  }
+  return validate(next);
+}
+export const demo = [
+  item("Rocket", "Nova 01", { role: "Player", bones: 5 }),
+  ...[
+    [4, 2],
+    [-4, -2],
+    [0, -5],
+    [4, -4],
+    [-4, 4],
+  ].map(([x, z], i) =>
+    item("Crystal", "Shard 0" + (i + 1), {
+      x,
+      z,
+      y: -1,
+      role: "Pickup",
+      color: "#52f3dc",
+      metal: 0.18,
+    }),
+  ),
+];
+function rocket() {
+  const parts = [],
+    slots = [];
+  function part(g, m, x = 0, y = 0, z = 0, angle = 0) {
+    g.translate(x, y, z).rotateY(angle);
+    parts.push(g.index ? g.toNonIndexed() : g);
+    slots.push(m);
+  }
+  function shell(points, m) {
+    part(
+      new T.LatheGeometry(
+        points.map((p) => new T.Vector2(...p)),
+        64,
+      ),
+      m,
+    );
+  }
+  shell(
+    [
+      [0, -1.27],
+      [0.49, -1.27],
+      [0.67, -0.82],
+      [0.81, -0.21],
+      [0.825, 0.2],
+      [0.79, 0.54],
+      [0.69, 0.95],
+      [0.59, 1.2],
+      [0, 1.2],
+    ],
+    1,
+  );
+  shell(
+    [
+      [0.598, 1.18],
+      [0.55, 1.31],
+      [0.4, 1.56],
+      [0.23, 1.78],
+      [0.075, 1.93],
+      [0, 1.96],
+    ],
+    0,
+  );
+  shell(
+    [
+      [0, -1.64],
+      [0.51, -1.64],
+      [0.4, -1.32],
+      [0.53, -1.24],
+      [0.55, -1.12],
+      [0, -1.12],
+    ],
+    2,
+  );
+  for (let [y, r, m] of [
+    [1.18, 0.59, 3],
+    [-0.84, 0.67, 0],
+    [-0.94, 0.635, 0],
+    [-1.6, 0.5, 3],
+    [-1.2, 0.53, 3],
+  ])
+    part(new T.TorusGeometry(r, 0.035, 10, 64).rotateX(Math.PI / 2), m, 0, y);
+  for (let i = 0; i < 4; i++) {
+    let shape = new T.Shape();
+    shape.moveTo(0.55, -0.32);
+    shape.bezierCurveTo(1.25, -0.58, 1.33, -1.36, 1.24, -1.86);
+    shape.lineTo(0.95, -1.48);
+    shape.lineTo(0.47, -1.19);
+    shape.closePath();
+    part(
+      new T.ExtrudeGeometry(shape, {
+        depth: 0.13,
+        bevelThickness: 0.055,
+        bevelSize: 0.055,
+        bevelSegments: 4,
+      }),
+      0,
+      0,
+      0,
+      -0.065,
+      (i * Math.PI) / 2,
+    );
+  }
+  part(new T.SphereGeometry(0.37, 48, 32).scale(1, 1, 0.49), 2, 0, 0.3, 0.8);
+  part(new T.TorusGeometry(0.386, 0.077, 16, 64), 3, 0, 0.3, 0.8);
+  part(new T.TorusGeometry(0.32, 0.013, 10, 64), 4, 0, 0.3, 0.87);
+  for (let i = 0; i < 10; i++)
+    part(
+      new T.SphereGeometry(0.025, 10, 8),
+      2,
+      0.389 * Math.cos(i * 0.6283),
+      0.3 + 0.389 * Math.sin(i * 0.6283),
+      0.875,
+    );
+  let g = mergeGeometries(parts, true);
+  g.groups.forEach((group, i) => (group.materialIndex = slots[i]));
+  return g;
+}
+export function model(a) {
+  let g;
+  switch (a.type) {
+    case "Rocket":
+      g = rocket();
+      break;
+    case "Box":
+      g = new T.BoxGeometry(1.6, 1.6, 1.6, 8, 16, 8);
+      break;
+    case "Sphere":
+      g = new T.SphereGeometry(1, 64, 48);
+      break;
+    case "Ring":
+      g = new T.TorusGeometry(1, 0.21, 24, 80);
+      break;
+    case "Crystal":
+      g = new T.OctahedronGeometry(0.32).scale(1, 1.65, 1);
+      break;
+    case "Sketch":
+      g = new T.ExtrudeGeometry(
+        new T.Shape(a.points.map((p) => new T.Vector2(...p))),
+        {
+          depth: a.depth,
+          bevelSegments: 3,
+          bevelSize: 0.025,
+          bevelThickness: 0.025,
+          steps: 5,
+        },
+      );
+      break;
+    case "Vase":
+      g = new T.LatheGeometry(
+        a.points.map(([x, y]) => new T.Vector2(Math.abs(x), y)),
+        80,
+      );
+      break;
+  }
+  g.center();
+  g.computeBoundingBox();
+  const mat = (color, metalness, roughness) =>
+    new T.MeshPhysicalMaterial({
+      color,
+      metalness,
+      roughness,
+      clearcoat: 0.38,
+      side: T.DoubleSide,
+    });
+  let m = mat(a.color, a.metal, a.rough);
+  if (a.type === "Rocket")
+    m = [
+      m,
+      mat("#f0f1e9", 0.2, 0.32),
+      mat("#102239", 0.75, 0.16),
+      mat("#ffc079", 0.85, 0.23),
+      mat("#68ffff", 0.1, 0.2),
+    ];
+  if (a.role === "Pickup" && !Array.isArray(m)) {
+    m.emissive.set(a.color);
+    m.emissiveIntensity = 0.36;
+  }
+  let obj;
+  if (a.bones) {
+    const n = a.bones,
+      p = g.attributes.position,
+      idx = [],
+      w = [],
+      low = g.boundingBox.min.y,
+      h = Math.max(0.001, g.boundingBox.max.y - low);
+    for (let i = 0; i < p.count; i++) {
+      const t = T.MathUtils.clamp(((p.getY(i) - low) / h) * n, 0, n - 1),
+        j = Math.floor(t);
+      idx.push(j, Math.min(j + 1, n - 1), 0, 0);
+      w.push(1 - (t - j), t - j, 0, 0);
+    }
+    g.setAttribute("skinIndex", new T.Uint16BufferAttribute(idx, 4));
+    g.setAttribute("skinWeight", new T.Float32BufferAttribute(w, 4));
+    obj = new T.SkinnedMesh(g, m);
+    const bs = [];
+    for (let i = 0; i < n; i++) {
+      let b = new T.Bone();
+      b.name = a.id + "_joint_" + i;
+      b.position.y = i ? h / n : low;
+      (bs[i - 1] || obj).add(b);
+      bs.push(b);
+    }
+    obj.bind(new T.Skeleton(bs));
+    bs.forEach((b, i) => (b.rotation.z = ((a.pose[i] || 0) * Math.PI) / 180));
+  } else obj = new T.Mesh(g, m);
+  obj.name = a.id;
+  obj.position.set(a.x, a.y, a.z);
+  obj.scale.set(a.sx, a.sy, a.sz);
+  obj.rotation.set(...[a.rx, a.ry, a.rz].map((v) => (v * Math.PI) / 180));
+  obj.castShadow = obj.receiveShadow = true;
+  obj.frustumCulled = false;
+  return obj;
+}
