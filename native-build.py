@@ -5,9 +5,9 @@ out=Path('dist/native')
 out.mkdir(parents=True,exist_ok=True)
 zig=os.getenv("ZIG","zig")
 def build(target,name,*libs):
-    subprocess.run([zig,"cc","-target",target,"-s","-O3","-std=c11","native.c",*libs,"-o",str(out/name)],check=True)
+    subprocess.run([zig,"cc","-target",target,"-s","-O3","-fno-math-errno","-std=c11","native.c",*libs,"-o",str(out/name)],check=True)
 build('x86_64-linux-gnu','monegi-linux','-ldl','-lm')
-build('x86_64-windows-gnu','Monegi.exe','-luser32','-lgdi32')
+build('x86_64-windows-gnu','Monegi.exe','-luser32','-lgdi32','-lopengl32')
 data=bytearray(16384)
 struct.pack_into(">II",data,0,0xcafebabe,2)
 for i,(arch,cpu,sub) in enumerate([("x86_64",0x1000007,3),("aarch64",0x100000c,0)]):

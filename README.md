@@ -2,7 +2,7 @@
 
 monegi 3d game engine.
 
-**2.0.0 · MIT · Three.js + cannon-es · WebSocket · C11**
+**2.1.0 · MIT · Three.js + cannon-es · WebSocket · C11**
 
 Sketch a mesh, rig a character, click a part and ask a connected agent to change it. Preview the edit before you commit it. Build a portable browser game or package it for Windows.
 
@@ -29,7 +29,9 @@ npm run harbor
 
 index.html은 빌드용 템플릿입니다. 작업 내용은 **저장**을 눌러 JSON으로 보관하세요. 새로고침 시 저장하지 않은 변경이 사라집니다.
 
-## 2.0 시작하기
+## 2.1 시작하기
+
+네이티브 플레이어에서 OpenGL GPU 렌더링, CPU 자동 전환, 화면 밖 메시 제외, 드라이버별 벤치마크를 지원합니다. [실행 방법과 성능 측정](NATIVE.md)을 확인하세요.
 
 웹 편집기와 별도 C 플레이어가 한 저장소에 있습니다. 전체 게임 기능은 브라우저에서 사용하고, 네이티브 렌더링은 [NATIVE.md](NATIVE.md)를 참고하세요.
 
@@ -228,6 +230,7 @@ Register only trusted JavaScript. The command set includes add, set, remove and 
 | 1.8 | 등대 항구 예제 |
 | 1.9 | MNG2 장면 내보내기 |
 | 2.0 | 독립 C 소프트웨어 렌더러, Windows·Linux·Mac용 플레이어 |
+| 2.1 | 네이티브 OpenGL, 가시성 검사, GPU 버퍼 재사용, 벤치마크 |
 
 ## 범위와 제약
 

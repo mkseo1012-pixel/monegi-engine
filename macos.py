@@ -13,7 +13,7 @@ def package(html, name):
     with (app/'Contents/Info.plist').open('wb') as f:
         plistlib.dump(dict(CFBundleExecutable='Monegi',CFBundleName=name,
             CFBundleIdentifier='org.monegi.'+name.replace(' ','').lower(),
-            CFBundleVersion='200',CFBundleShortVersionString='2.0.0',
+            CFBundleVersion='210',CFBundleShortVersionString='2.1.0',
             CFBundleInfoDictionaryVersion='6.0',CFBundlePackageType='APPL',
             LSMinimumSystemVersion='12.0',LSUIElement=True),f)
     archs=[('x86_64','x86_64',0x1000007,3),('aarch64','arm64',0x100000c,0)]
