@@ -22,3 +22,14 @@ test("terrain stamps and snap building footprints", () => {
       validate(construct(list, kind, 0, 0, 1)).some((a) => a.role === "Wall"),
     );
 });
+import { route } from "./navigation.js";
+test("A* finds a detour without entering a wall", () => {
+  const path = route({ x: 0, z: 0 }, { x: 6, z: 0 }, [
+    { x: 3, z: 0, w: 1.2, h: 2.3 },
+  ]);
+  assert.deepEqual(path.at(-1), [6, 0]);
+  assert.ok(path.some(([, z]) => Math.abs(z) > 2));
+  assert.ok(
+    path.every(([x, z]) => Math.abs(x - 3) >= 1.2 || Math.abs(z) >= 2.3),
+  );
+});

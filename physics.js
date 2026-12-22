@@ -38,6 +38,10 @@ export function simulation(list, objects, scene) {
       a.role === "Rigid" ? 1 : a.role === "Player" ? 6 : 0,
       a.role === "Player" || a.type === "Sphere",
     );
+    if (a.role === "Wall" && list[0]?.region) {
+      b.position.y = list.find((a) => a.role === "Player")?.y ?? 0;
+      pairs.pop();
+    }
     if (a.role === "Player") {
       pilot = b;
       b.linearFactor.set(1, 0, 1);

@@ -1,3 +1,4 @@
+import { crowd } from "./navigation.js";
 import { construct } from "./construction.js";
 import { Atmosphere, defaults } from "./atmosphere.js";
 import { importGLB } from "./assets.js";
@@ -720,6 +721,22 @@ function panel() {
   sel.value = a.role;
   sel.onchange = () => edit({ role: sel.value });
   p.append(sel);
+  if (a.role === "Prop") {
+    title("NPC　/　행동");
+    let ai = document.createElement("select");
+    for (let [id, label] of Object.entries({
+      idle: "정지",
+      follow: "플레이어 추적",
+      patrol: "좌우 순찰",
+      flee: "접근 시 도망",
+    }))
+      ai.add(new Option(label, id));
+    ai.value = a.behavior || "idle";
+    ai.onchange = () => edit({ behavior: ai.value });
+    p.append(ai);
+    if (a.behavior && a.behavior !== "idle")
+      field(p, "속도", "speed", "number", a.speed || 3);
+  }
   title("RIG　/　자동 스키닝");
   let bar = row();
   if (!a.human)
@@ -1113,7 +1130,7 @@ let keys = new Set(),
   over,
   stick = [0, 0],
   anchor;
-let physics;
+let physics, agents;
 function play() {
   physics?.dispose();
   if (!ready()) return;
@@ -1150,6 +1167,7 @@ function play() {
     return;
   }
   player = root.children[list.findIndex((a) => a.role === "Player")];
+  agents = crowd(list, root.children);
   physics = simulation(list, root.children, world);
   score = 0;
   total =
@@ -1198,6 +1216,7 @@ function tick(dt, t) {
 
   if (!over) {
     physics.step(dt, dx * speed, dz * speed);
+    agents(player, dt);
     if (stream) {
       p.y =
         list.find((a) => a.role === "Player").y +

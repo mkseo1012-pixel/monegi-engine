@@ -68,6 +68,16 @@ export function validate(list) {
     );
     ids.add(a.id);
     validateEdits(a.edits);
+    if (a.behavior !== undefined)
+      check(
+        ["idle", "follow", "patrol", "flee"].includes(a.behavior),
+        "Unknown AI",
+      );
+    if (a.speed !== undefined)
+      check(
+        Number.isFinite(a.speed) && a.speed >= 0.1 && a.speed <= 15,
+        "NPC speed 0.1–15",
+      );
     if (a.sky !== undefined) validateSky(a.sky);
     if (a.raw !== undefined) {
       if (a.type !== "Box") throw Error("GLB type");
