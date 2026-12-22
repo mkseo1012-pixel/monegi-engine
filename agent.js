@@ -53,6 +53,11 @@ export function patchFor(a, part, changes) {
     )
       throw Error("허용되지 않는 속성 · " + k);
   }
+  if (part === null && a.finish?.[0]) {
+    const finish = structuredClone(a.finish);
+    for (const k of Object.keys(changes)) delete finish[0][k];
+    return { ...changes, finish };
+  }
   return part === null
     ? changes
     : { finish: { ...a.finish, [part]: { ...a.finish?.[part], ...changes } } };

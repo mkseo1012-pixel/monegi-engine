@@ -173,16 +173,28 @@ function refresh() {
   lighting();
   updateTarget();
   tool.detach();
-  for (let o of root.children) {
+  const old = new Map(root.children.map((o) => [o.name, o]));
+  root.clear();
+  for (const a of list) {
+    const key = JSON.stringify(a);
+    let o = old.get(a.id);
+    if (!playing && o?.userData.sourceKey === key) {
+      old.delete(a.id);
+      pose(o, a.pose);
+      o.position.set(a.x, a.y, a.z);
+      o.scale.set(a.sx, a.sy, a.sz);
+      o.rotation.set(...[a.rx, a.ry, a.rz].map(T.MathUtils.degToRad));
+    } else {
+      o = model(a);
+      if (!playing) o.userData.sourceKey = key;
+    }
+    for (let m of [o.material].flat()) m.wireframe = wire && !playing;
+    root.add(o);
+  }
+  for (let o of old.values()) {
     o.geometry.dispose();
     o.skeleton?.dispose();
     for (let m of [o.material].flat()) m.dispose();
-  }
-  root.clear();
-  for (let a of list) {
-    let o = model(a);
-    for (let m of [o.material].flat()) m.wireframe = wire && !playing;
-    root.add(o);
   }
   controls();
   panel();
@@ -217,6 +229,14 @@ function travel(from, to) {
 $("undo").onclick = () => travel(history, future);
 $("redo").onclick = () => travel(future, history);
 function edit(values) {
+  if (
+    current()?.finish?.[0] &&
+    ["color", "metal", "rough"].some((k) => Object.hasOwn(values, k))
+  ) {
+    const finish = structuredClone(current().finish);
+    for (const k of Object.keys(values)) delete finish[0][k];
+    values = { ...values, finish };
+  }
   let ops = [{ op: "set", id: current().id, values }];
   if (values.role === "Player")
     for (let a of list)
@@ -303,6 +323,8 @@ function panel() {
       $("time").value = k.t;
       edit({ pose: k.pose });
     });
+  $("clock").textContent = playhead.toFixed(1) + "s";
+  $("time").value = playhead;
   if (!a) return;
   function title(t) {
     p.insertAdjacentHTML("beforeend", "<h4>" + t + "</h4>");
@@ -579,6 +601,7 @@ function dab(e) {
   );
   const hit = ray.intersectObject(object(), false)[0];
   if (!hit) return;
+  delete object().userData.sourceKey;
   const op = makeStamp(
     hit,
     $("brush").value,
@@ -766,6 +789,8 @@ function play() {
   if (!ready()) return;
   playing = standalone ? true : !playing;
   preview = false;
+  animating = false;
+  $("anim").textContent = "▶";
   keys.clear();
   stick = [0, 0];
   anchor = null;
@@ -889,6 +914,8 @@ function tick(dt, t) {
   cam.lookAt(p);
 }
 function keyframe(remove) {
+  animating = false;
+  $("anim").textContent = "▶";
   const a = current(),
     keys = (a.keys || []).filter((k) => k.t !== playhead);
   if (!remove) keys.push({ t: playhead, pose: a.pose });
@@ -950,6 +977,10 @@ function say(text) {
 function updateTarget() {
   controller?.abort();
   if (current()?.type !== "Rocket") pick = null;
+  if (!proposal)
+    say(
+      external() ? (connected ? "연결됨" : "연결 대기") : "내장 명령 준비 완료",
+    );
   $("part").hidden = current()?.type !== "Rocket";
   $("part").value = pick ?? "";
   $("chosen").textContent = current()?.id || "모델을 선택하세요";
@@ -991,6 +1022,12 @@ function finish(accept) {
 $("assistant").onclick = () => {
   finish(false);
   $("dock").hidden = !$("dock").hidden;
+  if (!$("dock").hidden) {
+    $("brush").value = "";
+    orbit.enabled = true;
+    mode = "orbit";
+    controls();
+  }
   $("assistant").classList.toggle("active", !$("dock").hidden);
   $("right").scrollTop = 0;
   updateTarget();
