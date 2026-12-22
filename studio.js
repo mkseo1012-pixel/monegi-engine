@@ -1,3 +1,4 @@
+import { connect } from "./online.js";
 import { crowd } from "./navigation.js";
 import { construct } from "./construction.js";
 import { Atmosphere, defaults } from "./atmosphere.js";
@@ -1130,8 +1131,74 @@ let keys = new Set(),
   over,
   stick = [0, 0],
   anchor;
+let session = null;
+$("host").value = location.protocol.startsWith("http")
+  ? (location.protocol === "https:" ? "wss://" : "ws://") + location.host
+  : "ws://127.0.0.1:4173";
+$("roomCode").value = Array.from(
+  crypto.getRandomValues(new Uint8Array(6)),
+  (v) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[v % 32],
+).join("");
+$("network").onclick = () => $("roomPanel").showModal();
+$("leave").onclick = () => {
+  session?.close();
+  session = null;
+  $("status").textContent = "오프라인";
+  $("roomPanel").close();
+};
+$("join").onclick = () => {
+  const room = $("roomCode").value.toUpperCase().trim();
+  if (!/^[A-Z0-9]{4,12}$/.test(room)) return alert("영문·숫자 4~12자리");
+  if (!ready()) return;
+  $("roomPanel").close();
+  if (playing) restart();
+  else play();
+  $("status").textContent = "연결 중…";
+  try {
+    session = connect(
+      world,
+      $("host").value,
+      room,
+      $("pilot").value,
+      list,
+      receivePickup,
+      (text) => ($("status").textContent = text),
+    );
+  } catch (e) {
+    alert(e.message);
+  }
+};
+function receivePickup(key) {
+  if (!playing) return;
+  if (key.startsWith("g:")) {
+    const id = key.slice(2);
+    if (
+      !stream ||
+      stream.collected.has(id) ||
+      !stream.options.props.some(
+        ([x, z, k]) => k === "gem" && x + ":" + z === id,
+      )
+    )
+      return;
+    stream.collected.add(id);
+    stream.gems.get(id)?.removeFromParent();
+    stream.gems.delete(id);
+  } else {
+    const i = list.findIndex((a) => a.role === "Pickup" && "o:" + a.id === key);
+    if (i < 0 || !root.children[i].visible) return;
+    root.children[i].visible = false;
+  }
+  score++;
+  over = over || score === total;
+  $("score").textContent =
+    (score === total ? "CLEAR  " : "") + "◆ " + score + " / " + total;
+}
+
 let physics, agents;
 function play() {
+  session?.close();
+  session = null;
+  $("status").textContent = "Ready";
   physics?.dispose();
   if (!ready()) return;
   playing = standalone ? true : !playing;
@@ -1181,7 +1248,7 @@ function restart() {
   play();
 }
 window.onkeydown = (e) => {
-  if (playing) {
+  if (playing && !$("roomPanel").open) {
     keys.add(e.code);
     if (e.code === "KeyR" && !e.repeat) restart();
   }
@@ -1222,7 +1289,7 @@ function tick(dt, t) {
         list.find((a) => a.role === "Player").y +
         altitude(p.x, p.z, stream.options) +
         2;
-      const hits = stream.collect(p.x, p.z);
+      const hits = stream.collect(p.x, p.z, (id) => session?.take("g:" + id));
       if (hits) {
         score += hits;
         over = score === total;
@@ -1252,6 +1319,7 @@ function tick(dt, t) {
       }
       if (a.role === "Pickup") {
         o.visible = false;
+        session?.take("o:" + a.id);
         score++;
         over = score === total;
         $("score").textContent = over
@@ -1260,6 +1328,7 @@ function tick(dt, t) {
       }
     }
   }
+  session?.tick(t, p);
   const map = $("map").getContext("2d");
   map.clearRect(0, 0, 124, 124);
   for (let i = 0; i < list.length; i++) {

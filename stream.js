@@ -234,13 +234,14 @@ export class Stream {
       if (!this.chunks.has(key)) this.create(key, desc);
     this.count = [...this.chunks.values()].reduce((sum, c) => sum + c.count, 0);
   }
-  collect(x, z) {
+  collect(x, z, onTake) {
     let n = 0;
     for (const [id, o] of this.gems)
       if (Math.hypot(x - o.position.x, z - o.position.z) < 1.65) {
         o.removeFromParent();
         this.gems.delete(id);
         this.collected.add(id);
+        onTake?.(id);
         n++;
       }
     return n;
