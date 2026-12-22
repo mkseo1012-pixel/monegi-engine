@@ -52,7 +52,7 @@ export function logic(list, actors) {
       ) {
         done.add(j);
         if (r.action === "hide" || r.action === "show")
-          o.visible = r.action === "show";
+          o.visible = !o.userData.taken && r.action === "show";
         else if (r.action === "paint")
           [o.material].flat()[0].color.set(r.value);
         else trigger(r.action, r.value);

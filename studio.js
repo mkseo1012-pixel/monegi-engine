@@ -1246,7 +1246,10 @@ $("roomCode").value = Array.from(
   crypto.getRandomValues(new Uint8Array(6)),
   (v) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[v % 32],
 ).join("");
-$("network").onclick = () => $("roomPanel").showModal();
+$("network").onclick = () => {
+  keys.clear();
+  $("roomPanel").showModal();
+};
 $("leave").onclick = () => {
   session?.close();
   session = null;
@@ -1292,7 +1295,8 @@ function receivePickup(key) {
     stream.gems.delete(id);
   } else {
     const i = list.findIndex((a) => a.role === "Pickup" && "o:" + a.id === key);
-    if (i < 0 || !root.children[i].visible) return;
+    if (i < 0 || root.children[i].userData.taken) return;
+    root.children[i].userData.taken = true;
     root.children[i].visible = false;
   }
   score++;
@@ -1428,6 +1432,7 @@ function tick(dt, t) {
       }
       if (a.role === "Pickup") {
         o.visible = false;
+        o.userData.taken = true;
         session?.take("o:" + a.id);
         score++;
         over = score === total;
@@ -1437,7 +1442,7 @@ function tick(dt, t) {
       }
     }
   }
-  if (!over) runRules(dt, score, player, trigger);
+  runRules(dt, score, player, trigger);
   session?.tick(t, p);
   const map = $("map").getContext("2d");
   map.clearRect(0, 0, 124, 124);
