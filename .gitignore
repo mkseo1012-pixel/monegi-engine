@@ -2,3 +2,7 @@ node_modules/
 Monegi.html
 Monegi-Game.html
 .DS_Store
+dist/
+Monegi-GPU.html
+.env
+__pycache__/

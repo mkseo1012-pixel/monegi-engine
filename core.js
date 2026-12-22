@@ -58,7 +58,9 @@ export function validate(list) {
       "Invalid type / role",
     );
     check(
-      typeof a.id === "string" && /^[\w -]{1,48}$/.test(a.id) && !ids.has(a.id),
+      typeof a.id === "string" &&
+        /^[\w가-힣 -]{1,48}$/.test(a.id) &&
+        !ids.has(a.id),
       "Invalid or duplicate ID",
     );
     ids.add(a.id);

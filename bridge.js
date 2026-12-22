@@ -68,6 +68,11 @@ const server = http.createServer(async (req, res) => {
     res.end("{}");
   }
 });
-server.listen(4973, "127.0.0.1", () =>
-  console.log("http://127.0.0.1:4973/agent\nPairing code: " + token),
+server.listen(Number(process.env.MONEGI_PORT ?? 4973), "127.0.0.1", () =>
+  console.log(
+    "http://127.0.0.1:" +
+      server.address().port +
+      "/agent\nPairing code: " +
+      token,
+  ),
 );

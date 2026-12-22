@@ -98,3 +98,16 @@ test("animation clips target actual exported joints", () => {
     scene.children[0].skeleton.bones[1].uuid + ".quaternion",
   );
 });
+import { valley } from "./examples.js";
+test("mountain sample survives save and reload", () => {
+  const s = validate(JSON.parse(JSON.stringify(valley())));
+  assert.equal(s.filter((a) => a.role === "Pickup").length, 5);
+  assert.equal(s.filter((a) => a.role === "Player").length, 1);
+});
+test("human skin weights normalize across joints", () => {
+  const m = model(item("Human", "리그", { human: true, bones: 15 }));
+  const { skinIndex, skinWeight } = m.geometry.attributes;
+  assert.ok(skinIndex.array.every((i) => i < 15));
+  for (let i = 0; i < skinWeight.count; i++)
+    assert.ok(Math.abs(1 - skinWeight.getX(i) - skinWeight.getY(i)) < 1e-6);
+});
