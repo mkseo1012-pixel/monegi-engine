@@ -1,3 +1,4 @@
+import { encodeScene } from "./scene-format.js";
 import { harbor } from "./harbor.js";
 import { bake, lights } from "./illumination.js";
 import { logic, editor } from "./logic.js";
@@ -1098,6 +1099,30 @@ $("apply").onclick = () => {
   try {
     window.monegi.run(JSON.parse($("cmd").value));
     $("agent").close();
+  } catch (e) {
+    alert(e.message);
+  }
+};
+$("native").onclick = () => {
+  try {
+    const objects = [...root.children],
+      actors = [...list];
+    if (stream) {
+      for (const tile of stream.chunks.values())
+        for (const mesh of tile.group.children) {
+          if (mesh.isInstancedMesh) continue;
+          objects.push(mesh);
+          actors.push({ role: mesh.userData.gem ? "Pickup" : "Prop" });
+        }
+    }
+    if (air.group.visible && air.ocean.visible) {
+      objects.push(air.ocean);
+      actors.push({ role: "Prop" });
+    }
+    download(
+      "scene.mng",
+      encodeScene(objects, actors, cam.position, orbit.target),
+    );
   } catch (e) {
     alert(e.message);
   }

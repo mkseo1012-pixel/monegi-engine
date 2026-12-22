@@ -1,7 +1,7 @@
 {
   "name": "monegi-engine",
   "type": "module",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "license": "MIT",
   "scripts": {
     "build": "node build.js",
@@ -12,7 +12,8 @@
     "world": "node sample.js --world",
     "mac": "python3 macos.py",
     "server": "node server.js",
-    "harbor": "node sample.js --harbor"
+    "harbor": "node sample.js --harbor",
+    "scene": "node native-scene.js"
   },
   "dependencies": {
     "cannon-es": "0.20.0",

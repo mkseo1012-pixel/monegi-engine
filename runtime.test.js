@@ -57,3 +57,21 @@ test("baked lighting changes with nearby colored geometry", () => {
   assert.ok(l.every(Number.isFinite));
   assert.ok(l[0] > l[2]);
 });
+import { encodeScene } from "./scene-format.js";
+import { demo, model } from "./core.js";
+test("MNG2 preserves world geometry, material and role records", () => {
+  const b = encodeScene(
+    demo.map(model),
+    demo,
+    new T.Vector3(3, 4, 9),
+    new T.Vector3(),
+  );
+  assert.equal(new Uint32Array(b)[0], 0x32474e4d);
+  const dv = new DataView(b);
+  let i = 32;
+  for (const a of demo) {
+    assert.equal(dv.getUint32(i, true), a.role === "Player" ? 1 : 2);
+    i += 24 + 88 * dv.getUint32(i + 4, true);
+  }
+  assert.equal(i, b.byteLength);
+});
