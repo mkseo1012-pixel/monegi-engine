@@ -33,3 +33,12 @@ test("A* finds a detour without entering a wall", () => {
     path.every(([x, z]) => Math.abs(x - 3) >= 1.2 || Math.abs(z) >= 2.3),
   );
 });
+import { logic } from "./logic.js";
+test("graph nodes trigger once, then reset with a new runtime", () => {
+  let a = expedition();
+  a[0].rules = [{ event: "score", n: 2, action: "win", value: "" }];
+  let step = logic(validate(a), [{}]),
+    n = 0;
+  for (const v of [0, 1, 2, 2, 3]) step(0.1, v, {}, () => n++);
+  assert.equal(n, 1);
+});

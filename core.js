@@ -1,3 +1,4 @@
+import { validateLogic } from "./logic.js";
 import { validateSky } from "./atmosphere.js";
 import { decode } from "./raw.js";
 import { validMaps } from "./surface.js";
@@ -68,6 +69,7 @@ export function validate(list) {
     );
     ids.add(a.id);
     validateEdits(a.edits);
+    if (a.rules !== undefined) validateLogic(a.rules);
     if (a.behavior !== undefined)
       check(
         ["idle", "follow", "patrol", "flee"].includes(a.behavior),

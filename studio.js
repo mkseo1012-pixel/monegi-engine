@@ -1,3 +1,4 @@
+import { logic, editor } from "./logic.js";
 import { connect } from "./online.js";
 import { crowd } from "./navigation.js";
 import { construct } from "./construction.js";
@@ -1131,6 +1132,32 @@ let keys = new Set(),
   over,
   stick = [0, 0],
   anchor;
+let rulesUI,
+  runRules,
+  multiplier = 1;
+$("logicOpen").onclick = () => {
+  if (!current()) return alert("객체를 선택하세요.");
+  $("ruleTitle").textContent = current().id + " · 이벤트 규칙";
+  rulesUI = editor($("rules"), current().rules || []);
+  $("logicPanel").showModal();
+};
+$("addRule").onclick = () => rulesUI.add();
+$("saveRule").onclick = () => {
+  try {
+    edit({ rules: rulesUI.read() });
+    $("logicPanel").close();
+  } catch (e) {
+    alert(e.message);
+  }
+};
+function trigger(action, value) {
+  if (action === "boost") multiplier = +value;
+  if (action === "message") $("hint").textContent = value;
+  if (action === "win" || action === "lose") {
+    over = true;
+    $("score").textContent = action === "win" ? "CLEAR" : "GAME OVER";
+  }
+}
 let session = null;
 $("host").value = location.protocol.startsWith("http")
   ? (location.protocol === "https:" ? "wss://" : "ws://") + location.host
@@ -1234,6 +1261,8 @@ function play() {
     return;
   }
   player = root.children[list.findIndex((a) => a.role === "Player")];
+  multiplier = 1;
+  runRules = logic(list, root.children);
   agents = crowd(list, root.children);
   physics = simulation(list, root.children, world);
   score = 0;
@@ -1282,7 +1311,7 @@ function tick(dt, t) {
       Math.max(1, Math.hypot(dx, dz));
 
   if (!over) {
-    physics.step(dt, dx * speed, dz * speed);
+    physics.step(dt, dx * speed * multiplier, dz * speed * multiplier);
     agents(player, dt);
     if (stream) {
       p.y =
@@ -1328,6 +1357,7 @@ function tick(dt, t) {
       }
     }
   }
+  runRules(dt, score, player, trigger);
   session?.tick(t, p);
   const map = $("map").getContext("2d");
   map.clearRect(0, 0, 124, 124);
