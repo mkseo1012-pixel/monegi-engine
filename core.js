@@ -1,3 +1,4 @@
+import { sculpt, validateEdits } from "./mesh.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 export const types = [
@@ -49,6 +50,7 @@ export function validate(list) {
       "Invalid or duplicate ID",
     );
     ids.add(a.id);
+    validateEdits(a.edits);
     check(
       typeof a.color === "string" && /^#[a-f0-9]{6}$/i.test(a.color),
       "Invalid color",
@@ -288,6 +290,7 @@ export function model(a) {
       break;
   }
   g.center();
+  sculpt(g, a.edits);
   g.computeBoundingBox();
   const mat = (color, metalness, roughness) =>
     new T.MeshPhysicalMaterial({

@@ -1,3 +1,4 @@
+import { stamp, makeStamp } from "./mesh.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
@@ -396,6 +397,7 @@ view.addEventListener("pointerdown", (e) => (start = [e.clientX, e.clientY]));
 view.addEventListener("click", (e) => {
   if (
     playing ||
+    $("brush").value ||
     tool.axis ||
     !start ||
     Math.hypot(start[0] - e.clientX, start[1] - e.clientY) > 4
@@ -416,6 +418,65 @@ view.addEventListener("click", (e) => {
     preview = false;
     refresh();
   }
+});
+$("brush").onchange = () => {
+  mode = "orbit";
+  controls();
+  orbit.enabled = !$("brush").value;
+  $("hint").textContent = orbit.enabled
+    ? "드래그로 회전 · 휠로 확대"
+    : "선택한 모델을 터치 · 음수 강도는 안쪽으로 · 선택 모드로 종료";
+};
+$("restore").onclick = () => current() && edit({ edits: [] });
+let stroke;
+view.addEventListener("pointerdown", (e) => {
+  if (playing || !$("brush").value || !object()) return;
+  stroke = [];
+  view.setPointerCapture(e.pointerId);
+  dab(e);
+});
+function dab(e) {
+  if (
+    !stroke ||
+    !object() ||
+    stroke.length + (current().edits?.length || 0) >= 300
+  )
+    return;
+  const rect = view.getBoundingClientRect(),
+    ray = new T.Raycaster();
+  ray.setFromCamera(
+    {
+      x: ((e.clientX - rect.left) * 2) / rect.width - 1,
+      y: 1 - ((e.clientY - rect.top) * 2) / rect.height,
+    },
+    cam,
+  );
+  const hit = ray.intersectObject(object(), false)[0];
+  if (!hit) return;
+  const op = makeStamp(
+    hit,
+    $("brush").value,
+    +$("radius").value,
+    +$("strength").value,
+  );
+  if (
+    stroke.length &&
+    new T.Vector3(...op.center).distanceTo(
+      new T.Vector3(...stroke.at(-1).center),
+    ) <
+      op.radius * 0.25
+  )
+    return;
+  stamp(object().geometry, op);
+  object().geometry.computeVertexNormals();
+  stroke.push(op);
+}
+view.addEventListener("pointermove", (e) => {
+  if ($("brush").value === "brush" && e.buttons) dab(e);
+});
+view.addEventListener("lostpointercapture", () => {
+  if (stroke?.length) edit({ edits: [...(current().edits || []), ...stroke] });
+  stroke = null;
 });
 const pad = $("pad"),
   ctx = pad.getContext("2d");
@@ -584,6 +645,7 @@ function play() {
       ? "■ 편집"
       : "▶ 실행";
   $("score").hidden = !playing;
+  $("brush").value = "";
   orbit.enabled = !playing;
   refresh();
   size();
