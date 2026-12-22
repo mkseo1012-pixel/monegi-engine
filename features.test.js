@@ -59,3 +59,18 @@ test("gravity, collision fracture, cleanup", () => {
   sim.dispose();
   assert.equal(scene.children.length, 0);
 });
+import { patchFor, local, target } from "./agent.js";
+test("agent can only edit selected fields, not rename, delete or inject invalid colors", () => {
+  const a = item("Rocket", "r");
+  assert.throws(() => patchFor(a, null, { id: "victim" }));
+  assert.throws(() => patchFor(a, 2, { x: 3 }));
+  assert.throws(() =>
+    validate([{ ...a, ...patchFor(a, 2, { color: "bad" }) }]),
+  );
+  const patch = patchFor(a, 2, local(target(a, 2), "파란색 금속"));
+  assert.equal(
+    model({ ...a, ...patch }).material[2].color.getHexString(),
+    "2675ff",
+  );
+  assert.equal(local(target(a), "20% 키워줘").sx, 1.2);
+});

@@ -4,13 +4,24 @@
 @media(max-width:980px){body{grid-template-columns:166px 1fr 224px}header{gap:3px;padding:5px}header small{display:none}button{padding:6px}aside{padding-inline:8px}nav{gap:1px}}
 @media(max-width:740px){body{grid-template:80px 1fr 31vh 24px/40% 60%}header{flex-wrap:wrap}main{grid-row:2;grid-column:1/-1}aside{grid-row:3}b{font-size:14px}#hint{font-size:10px}footer{overflow:hidden}nav{top:5px}.run main{grid-row:2}}
 #timeline{position:absolute;bottom:10px;left:3%;width:94%;padding:6px;background:#191c22ed;border:1px solid #414754;border-radius:10px}#marks{overflow:auto}#marks button{color:var(--a);padding:3px}#time{accent-color:var(--a)}main:has(#timeline:not([hidden])) #hint{display:none}.row{flex-wrap:wrap}#timeline .row,#props .row:has(input){flex-wrap:nowrap}#marks{flex-wrap:nowrap}
+#prompt{height:80px;font:13px system-ui;resize:vertical}#dock p,#diff{color:#c4d0e1;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}#chosen{color:var(--a);display:block;margin:8px 0}#dock select{margin-top:4px}body.pending :is(#props,#timeline,nav,header button:not(#assistant),aside:first-of-type button,aside:first-of-type select){pointer-events:none;opacity:.45}#assistant.active{color:var(--a)}
 </style>
-<header><i>///</i><b>monegi engine</b><small>0.4</small><span class="flex"></span><button id="undo">↶</button><button id="redo">↷</button><button id="ai">⌘ Agent</button><button id="open">열기</button><button id="save">저장</button><button id="glb">GLB ↓</button><button id="game">게임 빌드</button><button id="play">▶ 실행</button></header>
+<header><i>///</i><b>monegi engine</b><small>0.5</small><span class="flex"></span><button id="undo">↶</button><button id="redo">↷</button><button id="ai">JSON</button><button id="assistant">✦ Agent</button><button id="open">열기</button><button id="save">저장</button><button id="glb">GLB ↓</button><button id="game">게임 빌드</button><button id="play">▶ 실행</button></header>
 <aside><h4>SCENE　 /　장면</h4><div id="tree"></div><hr><h4>CREATE　 /　모델링</h4><button class="on" id="draw" style="width:100%;margin-bottom:8px">✎　스케치 → 3D</button><div id="add"></div><hr><h4>SCULPT　/　조각</h4><select id="brush"><option value="">선택 모드</option><option value="brush">조각 브러시</option><option value="vertex">정점 이동</option><option value="face">삼각면 이동</option></select>
 <label>반경<input id="radius" type="range" min=".05" max="2" step=".05" value=".55"></label>
 <label>강도<input id="strength" type="range" min="-.5" max=".5" step=".01" value=".12"></label><button id="restore">조각 초기화</button><hr><button id="reset">샘플 복원</button> <button id="clear">비우기</button></aside>
 <main><canvas id="view"></canvas><nav><button id="orbit" class="active">회전뷰</button><button id="translate">이동</button><button id="rotate">회전</button><button id="scale">크기</button><button id="wire">와이어</button><button id="focus">초점</button></nav><div id="score" hidden></div><div id="hint">드래그로 회전　·　휠로 확대　·　클릭으로 선택</div><section id="timeline" hidden><div class="row"><button id="anim">▶</button><small id="clock">0.0s</small><input type="range" id="time" min="0" max="10" step=".1" value="0"><button id="key">◆ 키 추가</button><button id="delkey">−</button></div><div id="marks" class="row"></div></section></main>
-<aside id="props"></aside><footer><strong style="color:var(--a)">● WEBGL 2</strong>　<span id="stats"></span><span class="flex"></span><span id="status">Ready</span></footer>
+<aside id="right">
+<section id="dock" hidden>
+<h4>✦　AGENT　/　선택 편집</h4>
+<select id="provider"><option value="local">내장 명령 · 오프라인</option><option value="http">외부 에이전트 · HTTP</option></select>
+<div id="connection" hidden><label><input id="endpoint" aria-label="에이전트 주소" value="http://127.0.0.1:4973/agent"></label><label><input id="token" autocomplete="off" type="password" placeholder="페어링 코드"></label><button id="connect">연결</button><button id="disconnect">연결 끊기</button><p>선택한 대상의 속성과 입력한 지시만 전송합니다.</p></div>
+<h4>선택한 대상</h4><b id="chosen"></b><select id="part" hidden></select>
+<textarea id="prompt" placeholder="파란색 금속으로 바꾸고 20% 키워줘" maxlength="1500"></textarea>
+<button id="request" class="on">변경 미리보기</button>
+<p id="message" role="status"></p><pre id="diff"></pre>
+<div id="decision" hidden><button id="accept" class="on">적용</button> <button id="reject">취소</button></div><hr></section>
+<div id="props"></div></aside><footer><strong style="color:var(--a)">● WEBGL 2</strong>　<span id="stats"></span><span class="flex"></span><span id="status">Ready</span></footer>
 <dialog id="sketch"><b>스케치로 메시 만들기</b><p>외곽선을 한 번에 그리세요. 회전체는 중앙선 오른쪽에 아래에서 위로 단면을 그리세요.</p><canvas id="pad" width="500" height="500"></canvas><div class="row"><button id="cancel">취소</button><span class="flex"></span><button id="lathe">회전체</button><button class="on" id="extrude">입체로 돌출</button></div></dialog>
 <dialog id="agent"><b>Agent API</b><p>JSON 명령 배열을 한 번에 적용합니다.</p><textarea id="cmd" spellcheck="false"></textarea><div class="row"><button id="closeAI">닫기</button><button id="inspect">장면 읽기</button><span class="flex"></span><button class="on" id="apply">명령 실행</button></div></dialog>
 <input hidden type="file" id="file" accept=".json"><script id="data" type="application/json">null</script><script id="bundle"></script></html>

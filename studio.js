@@ -1,3 +1,4 @@
+import { parts, target, patchFor, callAgent, local } from "./agent.js";
 import { simulation } from "./physics.js";
 import { labels, pose, solveIK, sample } from "./rig.js";
 import { stamp, makeStamp } from "./mesh.js";
@@ -115,6 +116,7 @@ function controls() {
     b.classList.toggle("active", b.id === mode || (b.id === "wire" && wire));
 }
 function refresh() {
+  updateTarget();
   tool.detach();
   for (let o of root.children) {
     o.geometry.dispose();
@@ -209,6 +211,7 @@ function panel() {
       tree,
       "",
       () => {
+        pick = null;
         selected = i;
         preview = false;
         refresh();
@@ -458,8 +461,12 @@ view.addEventListener("click", (e) => {
     cam,
   );
   let hit = ray.intersectObjects(root.children, false)[0];
-  if (hit) {
+  if (hit && !proposal) {
     selected = root.children.indexOf(hit.object);
+    pick =
+      !$("dock").hidden && current().type === "Rocket"
+        ? hit.face.materialIndex
+        : null;
     preview = false;
     refresh();
   }
@@ -574,7 +581,7 @@ const plugins = new Map();
 window.monegi = {
   read: () => structuredClone(list),
   run: (commands) => {
-    if (playing) throw Error("Stop first");
+    if (playing || proposal) throw Error("Stop first");
     let next = apply(list, commands);
     commit(next, next.length - 1);
     return structuredClone(list);
@@ -832,6 +839,146 @@ function frame(ms) {
     );
   r.render(world, cam);
 }
+let pick = null,
+  proposal = null,
+  controller = null,
+  connected = false;
+const external = () => $("provider").value === "http";
+function say(text) {
+  $("message").textContent = text;
+}
+function updateTarget() {
+  controller?.abort();
+  if (current()?.type !== "Rocket") pick = null;
+  $("part").hidden = current()?.type !== "Rocket";
+  $("part").value = pick ?? "";
+  $("chosen").textContent = current()?.id || "모델을 선택하세요";
+  $("request").disabled = !current() || !!proposal;
+}
+$("part").add(new Option("전체 모델", ""));
+parts.forEach((name, i) => $("part").add(new Option("부품 · " + name, i)));
+$("part").onchange = () => {
+  pick = $("part").value === "" ? null : +$("part").value;
+  updateTarget();
+};
+function lock(on) {
+  document.body.classList.toggle("pending", on);
+  for (let el of document.querySelectorAll(
+    "header button:not(#assistant),aside:first-of-type,#props,nav,#timeline,#part,#provider,#connection,#prompt",
+  ))
+    el.inert = on;
+  $("decision").hidden = !on;
+  $("request").disabled = on;
+  if (on) {
+    tool.detach();
+    orbit.enabled = true;
+    $("brush").value = "";
+  }
+}
+function finish(accept) {
+  controller?.abort();
+  if (!proposal) return;
+  const next = proposal;
+  proposal = null;
+  lock(false);
+  $("diff").textContent = "";
+  if (accept) commit(next);
+  else refresh();
+  say(
+    accept ? "적용했습니다. ↶ 로 되돌릴 수 있습니다." : "변경을 취소했습니다.",
+  );
+}
+$("assistant").onclick = () => {
+  finish(false);
+  $("dock").hidden = !$("dock").hidden;
+  $("assistant").classList.toggle("active", !$("dock").hidden);
+  $("right").scrollTop = 0;
+  updateTarget();
+};
+function disconnect() {
+  controller?.abort();
+  connected = false;
+  $("token").value = "";
+  say(external() ? "연결 대기" : "내장 명령 준비 완료");
+}
+$("disconnect").onclick = disconnect;
+$("provider").onchange = () => {
+  $("connection").hidden = !external();
+  disconnect();
+};
+$("endpoint").oninput = disconnect;
+$("token").oninput = () => {
+  controller?.abort();
+  connected = false;
+  say("연결 대기");
+};
+async function send(body) {
+  controller?.abort();
+  const c = (controller = new AbortController());
+  const response = await callAgent(
+    $("endpoint").value,
+    $("token").value,
+    body,
+    c.signal,
+  );
+  c.signal.throwIfAborted();
+  return response;
+}
+$("connect").onclick = async () => {
+  try {
+    say("연결 중…");
+    const result = await send({ op: "ping" });
+    if (!result.name) throw Error("연결 형식이 올바르지 않습니다.");
+    connected = true;
+    say("연결됨 · " + result.name);
+  } catch (e) {
+    connected = false;
+    say(e.message);
+  }
+};
+$("request").onclick = async () => {
+  try {
+    const instruction = $("prompt").value.trim();
+    if (!instruction) throw Error("원하는 변경을 입력하세요.");
+    if (external() && !connected) throw Error("먼저 연결하세요.");
+    const a = current(),
+      part = pick,
+      subject = target(a, part);
+    say("변경 준비 중…");
+    const changes = external()
+      ? (await send({ op: "edit", target: subject, instruction })).changes
+      : local(subject, instruction);
+    if (a !== current() || pick !== part || playing || proposal)
+      throw Error("대상이 바뀌었습니다.");
+    const next = apply(list, {
+      op: "set",
+      id: a.id,
+      values: patchFor(a, part, changes),
+    });
+    const o = model(next[selected]),
+      old = object();
+    root.remove(old);
+    root.add(o);
+    root.children.splice(root.children.indexOf(o), 1);
+    root.children.splice(selected, 0, o);
+    old.geometry.dispose();
+    old.skeleton?.dispose();
+    for (let m of [old.material].flat()) m.dispose();
+    proposal = next;
+    lock(true);
+    preview = false;
+    animating = false;
+    $("diff").textContent = Object.keys(changes)
+      .map((k) => k + "  " + subject.values[k] + " → " + changes[k])
+      .join("\n");
+    say("장면에서 확인한 뒤 적용하세요.");
+  } catch (e) {
+    say(e.message);
+  }
+};
+$("accept").onclick = () => finish(true);
+$("reject").onclick = () => finish(false);
+
 if (standalone) play();
 else {
   refresh();

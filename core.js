@@ -61,6 +61,27 @@ export function validate(list) {
     );
     ids.add(a.id);
     validateEdits(a.edits);
+    if (a.finish !== undefined)
+      check(
+        a.type === "Rocket" &&
+          a.finish &&
+          typeof a.finish === "object" &&
+          Object.entries(a.finish).every(
+            ([i, f]) =>
+              /^[0-4]$/.test(i) &&
+              f &&
+              typeof f === "object" &&
+              Object.entries(f).every(([k, v]) =>
+                k === "color"
+                  ? typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)
+                  : ["metal", "rough"].includes(k) &&
+                    Number.isFinite(v) &&
+                    v >= 0 &&
+                    v <= 1,
+              ),
+          ),
+        "Invalid material",
+      );
     if (a.keys !== undefined)
       check(
         Array.isArray(a.keys) &&
@@ -342,6 +363,12 @@ export function model(a) {
     m.emissive.set(a.color);
     m.emissiveIntensity = 0.36;
   }
+  if (a.finish)
+    for (let [i, f] of Object.entries(a.finish)) {
+      if (f.color) m[i].color.set(f.color);
+      if (f.metal !== undefined) m[i].metalness = f.metal;
+      if (f.rough !== undefined) m[i].roughness = f.rough;
+    }
   let obj;
   if (a.human) obj = humanRig(g, m, a);
   else if (a.bones) {
