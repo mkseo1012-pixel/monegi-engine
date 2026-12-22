@@ -1,3 +1,4 @@
+import { valley } from "./examples.js";
 import { makeClips } from "./rig.js";
 import { parts, target, patchFor, callAgent, local } from "./agent.js";
 import { simulation } from "./physics.js";
@@ -224,6 +225,19 @@ function edit(values) {
   commit(apply(list, ops));
 }
 function add(type, values = {}) {
+  if (type !== "Terrain" && values.x === undefined) {
+    let x = 0;
+    while (
+      list.some(
+        (a) =>
+          a.type !== "Terrain" &&
+          Math.abs(a.x - x) < 2.5 &&
+          Math.abs(a.z) < 2.5,
+      )
+    )
+      x += 4;
+    values = { ...values, x };
+  }
   let n = 1;
   while (list.some((a) => a.id === type + " " + n)) n++;
   commit(
@@ -479,6 +493,10 @@ $("wire").onclick = () => {
   refresh();
 };
 $("focus").onclick = focus;
+$("valley").onclick = () => {
+  commit(valley(), 0);
+  focus();
+};
 $("reset").onclick = () => {
   commit(demo, 0);
   focus();
@@ -759,6 +777,9 @@ function play() {
       ? "■ 편집"
       : "▶ 실행";
   $("score").hidden = !playing;
+  $("dock").hidden = true;
+  $("assistant").classList.remove("active");
+  $("map").hidden = !playing;
   $("brush").value = "";
   orbit.enabled = !playing;
   refresh();
@@ -844,6 +865,25 @@ function tick(dt, t) {
           : "◆ " + score + " / " + total;
       }
     }
+  }
+  const map = $("map").getContext("2d");
+  map.clearRect(0, 0, 124, 124);
+  for (let i = 0; i < list.length; i++) {
+    const o = root.children[i],
+      role = list[i].role;
+    if (!o.visible || role === "Prop") continue;
+    const x = T.MathUtils.clamp(62 + 5 * (o.position.x - p.x), 4, 120),
+      y = T.MathUtils.clamp(62 + 5 * (o.position.z - p.z), 4, 120);
+    map.fillStyle =
+      {
+        Player: "#fff",
+        Pickup: "#fafa59",
+        Hazard: "#ff4461",
+        Breakable: "#db956b",
+      }[role] || "#94afbd";
+    map.beginPath();
+    map.arc(x, y, role === "Player" ? 5 : 3, 0, Math.PI * 2);
+    map.fill();
   }
   cam.position.copy(p).add(new T.Vector3(0, 10, 12));
   cam.lookAt(p);
