@@ -1,3 +1,4 @@
+import { makeClips } from "./rig.js";
 import { parts, target, patchFor, callAgent, local } from "./agent.js";
 import { simulation } from "./physics.js";
 import { labels, pose, solveIK, sample } from "./rig.js";
@@ -705,7 +706,11 @@ $("glb").onclick = async () => {
     scene.updateMatrixWorld(true);
     download(
       "Monegi.glb",
-      await new GLTFExporter().parseAsync(scene, { binary: true, trs: true }),
+      await new GLTFExporter().parseAsync(scene, {
+        binary: true,
+        trs: true,
+        animations: makeClips(scene, list),
+      }),
     );
   } catch (e) {
     alert(e.message);

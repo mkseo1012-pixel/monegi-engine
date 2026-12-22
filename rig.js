@@ -123,3 +123,21 @@ export function sample(keys, t, n) {
     T.MathUtils.lerp(left.pose[i] || 0, right.pose[i] || 0, u),
   );
 }
+export function makeClips(scene, list) {
+  const clips = [];
+  list.forEach((a, i) => {
+    const o = scene.children[i];
+    if (!o.skeleton || !(a.keys?.length > 1)) return;
+    const tracks = o.skeleton.bones.map((b, j) => {
+      const angles = a.keys.map((k) => T.MathUtils.degToRad(k.pose[j] || 0));
+      const q = angles.flatMap((v) => [0, 0, Math.sin(v / 2), Math.cos(v / 2)]);
+      return new T.QuaternionKeyframeTrack(
+        b.uuid + ".quaternion",
+        a.keys.map((k) => k.t),
+        q,
+      );
+    });
+    clips.push(new T.AnimationClip(a.id, -1, tracks));
+  });
+  return clips;
+}

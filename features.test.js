@@ -79,3 +79,22 @@ test("terrain preserves spawn area and varies by seed", () => {
   assert.equal(Math.abs(height(2, 3, 5)), 0);
   assert.notEqual(height(60, 45, 1), height(60, 45, 2));
 });
+import { makeClips } from "./rig.js";
+test("animation clips target actual exported joints", () => {
+  let a = item("Box", "stem", {
+    bones: 3,
+    keys: [
+      { t: 0, pose: [] },
+      { t: 1, pose: [0, 50] },
+    ],
+  });
+  let scene = new Scene();
+  scene.add(model(a));
+  let clip = makeClips(scene, [a])[0];
+  assert.equal(clip.tracks.length, 3);
+  assert.equal(clip.duration, 1);
+  assert.equal(
+    clip.tracks[1].name,
+    scene.children[0].skeleton.bones[1].uuid + ".quaternion",
+  );
+});
