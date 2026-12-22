@@ -42,3 +42,18 @@ test("graph nodes trigger once, then reset with a new runtime", () => {
   for (const v of [0, 1, 2, 2, 3]) step(0.1, v, {}, () => n++);
   assert.equal(n, 1);
 });
+import { bake } from "./illumination.js";
+import * as T from "three";
+test("baked lighting changes with nearby colored geometry", () => {
+  const sun = new T.DirectionalLight(0xffffff, 3);
+  const panel = new T.Mesh(
+    new T.BoxGeometry(10, 1, 10),
+    new T.MeshStandardMaterial({ color: 0xff2222 }),
+  );
+  panel.position.y = -1;
+  panel.updateMatrixWorld();
+  const l = bake(new T.Vector3(), [panel], sun);
+  assert.equal(l.length, 27);
+  assert.ok(l.every(Number.isFinite));
+  assert.ok(l[0] > l[2]);
+});

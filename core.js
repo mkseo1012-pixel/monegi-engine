@@ -1,3 +1,4 @@
+import { validateLamp } from "./illumination.js";
 import { validateLogic } from "./logic.js";
 import { validateSky } from "./atmosphere.js";
 import { decode } from "./raw.js";
@@ -55,6 +56,7 @@ export function item(type, id, patch = {}) {
 }
 export function validate(list) {
   check(Array.isArray(list) && list.length <= 512, "Maximum 512 actors");
+  check(list.filter((a) => a?.lamp).length <= 12, "광원 최대 12개");
   const ids = new Set();
   for (const a of list) {
     check(
@@ -69,6 +71,14 @@ export function validate(list) {
     );
     ids.add(a.id);
     validateEdits(a.edits);
+    if (a.lamp !== undefined) validateLamp(a.lamp);
+    if (a.probe !== undefined)
+      check(
+        Array.isArray(a.probe) &&
+          a.probe.length === 27 &&
+          a.probe.every(Number.isFinite),
+        "Invalid SH probe",
+      );
     if (a.rules !== undefined) validateLogic(a.rules);
     if (a.behavior !== undefined)
       check(

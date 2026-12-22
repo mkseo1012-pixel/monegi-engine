@@ -1,3 +1,4 @@
+import { bake, lights } from "./illumination.js";
 import { logic, editor } from "./logic.js";
 import { connect } from "./online.js";
 import { crowd } from "./navigation.js";
@@ -143,6 +144,51 @@ $("setSky").onclick = () => {
 $("noSky").onclick = () => {
   settings({ sky: undefined });
   $("skyPanel").close();
+};
+const lamps = lights(world);
+$("lightOpen").onclick = () => {
+  if (!current()) return alert("객체를 선택하세요.");
+  const lamp = current().lamp || {
+    type: "point",
+    color: "#ffc992",
+    power: 28,
+    range: 12,
+  };
+  for (let k of Object.keys(lamp))
+    if ($("lamp" + k)) $("lamp" + k).value = lamp[k];
+  $("lightPanel").showModal();
+};
+$("lampSet").onclick = () => {
+  try {
+    edit({
+      lamp: {
+        type: $("lamptype").value,
+        color: $("lampcolor").value,
+        power: +$("lamppower").value,
+        range: +$("lamprange").value,
+      },
+    });
+    $("lightPanel").close();
+  } catch (e) {
+    alert(e.message);
+  }
+};
+$("lampOff").onclick = () => {
+  edit({ lamp: undefined });
+  $("lightPanel").close();
+};
+$("probe").onclick = () => {
+  world.updateMatrixWorld(true);
+  const surfaces = root.children.filter((o) => o !== object());
+  if (stream)
+    for (const tile of stream.chunks.values())
+      surfaces.push(tile.group.children[0]);
+  settings({ probe: bake(object().position, surfaces, key) });
+  $("lightPanel").close();
+};
+$("clearProbe").onclick = () => {
+  settings({ probe: undefined });
+  $("lightPanel").close();
 };
 const studioEnvironment = world.environment;
 let hdr = null,
@@ -436,6 +482,7 @@ function refresh() {
     o.skeleton?.dispose();
     for (let m of [o.material].flat()) m.dispose();
   }
+  lamps.reset(list, root.children);
   controls();
   panel();
   $("stats").textContent =
@@ -629,6 +676,7 @@ function panel() {
         ...next[0],
         region: a.region,
         sky: a.sky,
+        probe: a.probe,
         skyHDR: a.skyHDR,
         exposure: a.exposure,
         light: a.light,
@@ -1446,6 +1494,7 @@ function frame(ms) {
     );
   streamFrame();
   air.frame(playing ? player.position : orbit.target, t, dt);
+  lamps.update();
   r.render(world, cam);
 }
 let pick = null,
