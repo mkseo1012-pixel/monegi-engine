@@ -1,3 +1,4 @@
+import { simulation } from "./physics.js";
 import { labels, pose, solveIK, sample } from "./rig.js";
 import { stamp, makeStamp } from "./mesh.js";
 import * as T from "three";
@@ -313,7 +314,11 @@ function panel() {
   roles.forEach((v, i) =>
     sel.add(
       new Option(
-        v + " · " + ["장식", "플레이어", "수집품", "장벽", "위험물"][i],
+        v +
+          " · " +
+          ["장식", "플레이어", "수집품", "장벽", "위험물", "강체", "파괴 가능"][
+            i
+          ],
         v,
       ),
     ),
@@ -670,7 +675,9 @@ let keys = new Set(),
   over,
   stick = [0, 0],
   anchor;
+let physics;
 function play() {
+  physics?.dispose();
   if (!ready()) return;
   playing = standalone ? true : !playing;
   preview = false;
@@ -697,6 +704,7 @@ function play() {
     return;
   }
   player = root.children[list.findIndex((a) => a.role === "Player")];
+  physics = simulation(list, root.children, world);
   score = 0;
   total = list.filter((v) => v.role === "Pickup").length;
   $("score").textContent = total ? "◆ 0 / " + total : "자유 이동";
@@ -736,11 +744,10 @@ function tick(dt, t) {
     p = player.position;
   const dx = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft") + stick[0],
     dz = held("KeyS", "ArrowDown") - held("KeyW", "ArrowUp") + stick[1],
-    speed = (dt * 5) / Math.max(1, Math.hypot(dx, dz));
-  const last = p.clone();
+    speed = 5 / Math.max(1, Math.hypot(dx, dz));
+
   if (!over) {
-    p.x += dx * speed;
-    p.z += dz * speed;
+    physics.step(dt, dx * speed, dz * speed);
     for (let i = 0; i < list.length; i++) {
       let a = list[i],
         o = root.children[i];
@@ -755,7 +762,7 @@ function tick(dt, t) {
           0.65 * Math.max(a.sx, a.sz)
       )
         continue;
-      if (a.role === "Wall") p.copy(last);
+
       if (a.role === "Hazard") {
         over = true;
         $("score").textContent = "충돌!　R ↻";

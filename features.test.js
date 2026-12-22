@@ -41,3 +41,21 @@ test("right hand IK reaches local target, animation blends angles", () => {
     [45],
   );
 });
+import { simulation } from "./physics.js";
+import { Scene } from "three";
+test("gravity, collision fracture, cleanup", () => {
+  const list = [
+    item("Box", "actor", { role: "Player" }),
+    item("Box", "crate", { role: "Breakable", x: 2 }),
+    item("Box", "drop", { role: "Rigid", x: -4, y: 3 }),
+  ];
+  const objects = list.map(model),
+    scene = new Scene(),
+    sim = simulation(list, objects, scene);
+  for (let i = 0; i < 90; i++) sim.step(1 / 60, 5, 0);
+  assert.equal(objects[1].visible, false);
+  assert.equal(scene.children.length, 8);
+  assert.ok(Math.abs(objects[2].position.y + 1.2) < 0.1);
+  sim.dispose();
+  assert.equal(scene.children.length, 0);
+});

@@ -12,7 +12,15 @@ export const types = [
   "Vase",
   "Human",
 ];
-export const roles = ["Prop", "Player", "Pickup", "Wall", "Hazard"];
+export const roles = [
+  "Prop",
+  "Player",
+  "Pickup",
+  "Wall",
+  "Hazard",
+  "Rigid",
+  "Breakable",
+];
 function check(ok, msg) {
   if (!ok) throw Error(msg);
 }

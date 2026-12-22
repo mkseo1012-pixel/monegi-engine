@@ -17,6 +17,7 @@ fs.writeFileSync(
       '<script id="bundle">/*' +
       read("LICENSE") +
       read("node_modules/three/LICENSE") +
+      read("node_modules/cannon-es/LICENSE").replaceAll("*\/","* /") +
       "*/\n" +
       js.replaceAll(/<\/script/gi, "<\\/script"),
   ),
