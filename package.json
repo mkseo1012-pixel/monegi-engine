@@ -1,14 +1,16 @@
 {
   "name": "monegi-engine",
   "type": "module",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "MIT",
   "scripts": {
     "build": "node build.js",
     "test": "node --test",
     "agent": "node bridge.js",
     "windows": "node windows.js",
-    "sample": "node sample.js"
+    "sample": "node sample.js",
+    "world": "node sample.js --world",
+    "mac": "python3 macos.py"
   },
   "dependencies": {
     "cannon-es": "0.20.0",

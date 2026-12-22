@@ -80,3 +80,29 @@ export function valley() {
     }),
   ];
 }
+export function expedition() {
+  const props = Array.from({ length: 12 }, (_, i) => [
+    Math.sin(i * 0.7) * 2,
+    -10 - i * 30,
+    "gem",
+    1,
+    0,
+  ]);
+  return [
+    item("Rocket", "Pathfinder", {
+      role: "Player",
+      sx: 0.65,
+      sy: 0.65,
+      sz: 0.65,
+      y: -0.48,
+      rx: -18,
+      color: "#bc6334",
+      surface: "alloy",
+      metal: 0.78,
+      rough: 0.34,
+      light: "day",
+      exposure: 0.83,
+      region: { radius: 2, density: 44, seed: 61, props },
+    }),
+  ];
+}

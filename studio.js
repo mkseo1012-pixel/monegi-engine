@@ -1,3 +1,13 @@
+import { importGLB } from "./assets.js";
+import { expedition } from "./examples.js";
+import {
+  attachMaps,
+  chooseFile,
+  pruneMaps,
+  hdrTexture,
+  prepareImages,
+} from "./surface.js";
+import { Stream, altitude } from "./stream.js";
 import { valley } from "./examples.js";
 import { makeClips } from "./rig.js";
 import { parts, target, patchFor, callAgent, local } from "./agent.js";
@@ -110,6 +120,159 @@ grid.position.y = -2;
 grid.material.transparent = true;
 grid.material.opacity = 0.19;
 world.add(floor, grid);
+const studioEnvironment = world.environment;
+let hdr = null,
+  previousHDR,
+  stream = null,
+  previousRegion = "";
+function extras() {
+  pruneMaps(list);
+  const a = list[0],
+    s = a?.region,
+    signature = JSON.stringify(s);
+  if (previousRegion !== signature) {
+    stream?.dispose();
+    stream = s ? new Stream(world, s) : null;
+    previousRegion = signature;
+  }
+  if (previousHDR !== a?.skyHDR) {
+    hdr?.dispose();
+    hdr = null;
+    previousHDR = a?.skyHDR;
+    if (previousHDR)
+      try {
+        hdr = hdrTexture(previousHDR);
+      } catch (e) {
+        $("status").textContent = e.message;
+      }
+  }
+  world.environment = hdr || studioEnvironment;
+  if (hdr) world.background = hdr;
+  $("exposure").value = r.toneMappingExposure =
+    a?.exposure ?? r.toneMappingExposure;
+  $("nohdr").disabled = !hdr;
+  $("regions").hidden = $("tiles").hidden = !stream;
+  $("toggleWorld").textContent = stream ? "스트리밍 끄기" : "스트리밍 켜기";
+  $("land").hidden = !!stream;
+  floor.visible = !stream;
+  if (s) {
+    $("distance").value = s.radius;
+    $("density").value = s.density;
+    $("seed").value = s.seed;
+    grid.visible = false;
+    world.fog = new T.FogExp2(
+      hdr ? 0xb9cbd4 : world.background || 0xb8dafa,
+      1.75 / (s.radius * 64),
+    );
+    key.shadow.camera.left = key.shadow.camera.bottom = -24;
+    key.shadow.camera.right = key.shadow.camera.top = 24;
+    key.shadow.camera.far = 110;
+    key.target.position.set(0, 0, 0);
+    key.position.set(22, 33, 12);
+  } else {
+    key.shadow.camera.left = key.shadow.camera.bottom = -12;
+    key.shadow.camera.right = key.shadow.camera.top = 12;
+    key.position.set(5, 9, 6);
+    key.target.position.set(0, 0, 0);
+    $("placement").value = "";
+  }
+  key.shadow.camera.updateProjectionMatrix();
+}
+world.add(key.target);
+function settings(changes) {
+  if (!list.length) return alert("모델을 먼저 추가하세요.");
+  if (proposal || playing) return;
+  try {
+    commit([{ ...list[0], ...changes }, ...list.slice(1)]);
+  } catch (e) {
+    alert(e.message);
+  }
+}
+function region(changes) {
+  settings({ region: { ...list[0].region, ...changes } });
+}
+$("expedition").onclick = () => {
+  commit(expedition(), 0);
+  focus();
+  cam.position.set(5, 4, 11);
+  orbit.update();
+};
+$("hdr").onclick = () =>
+  chooseFile(".hdr", 24e6, (data) => {
+    hdrTexture(data).dispose();
+    settings({ skyHDR: data });
+  });
+$("nohdr").onclick = () => settings({ skyHDR: undefined });
+$("exposure").oninput = (e) => (r.toneMappingExposure = +e.target.value);
+$("exposure").onchange = (e) => settings({ exposure: +e.target.value });
+$("toggleWorld").onclick = () => {
+  if (!stream && list.some((a) => a.type === "Terrain"))
+    return alert("기존 산악 지형을 삭제하거나 오픈 월드 샘플을 여세요.");
+  if (
+    stream &&
+    list[0].region.props.length &&
+    !confirm(
+      "직접 배치한 항목을 포함해 월드를 끄시겠습니까? 실행 취소로 복원할 수 있습니다.",
+    )
+  )
+    return;
+  settings({
+    region: stream
+      ? undefined
+      : { radius: 2, density: 44, seed: 61, props: [] },
+    light: "day",
+  });
+};
+$("distance").onchange = (e) => region({ radius: +e.target.value });
+$("density").onchange = (e) => region({ density: +e.target.value });
+$("seed").onchange = (e) => region({ seed: +e.target.value });
+$("jump").onclick = () => {
+  const x = T.MathUtils.clamp(+$("gotoX").value, -100000, 100000),
+    z = T.MathUtils.clamp(+$("gotoZ").value, -100000, 100000);
+  orbit.target.set(x, altitude(x, z, list[0].region.seed), z);
+  cam.position.copy(orbit.target).add(new T.Vector3(15, 20, 25));
+  orbit.update();
+};
+function place(ray) {
+  const hit = ray.intersectObjects(
+    [...stream.chunks.values()].map((c) => c.group.children[0]),
+    false,
+  )[0];
+  if (!hit) return;
+  const { x, z } = hit.point,
+    s = list[0].region,
+    kind = $("placement").value;
+  if (kind === "remove") {
+    let index = -1,
+      best = 4;
+    s.props.forEach(([a, b], i) => {
+      const d = Math.hypot(a - x, b - z);
+      if (d < best) {
+        best = d;
+        index = i;
+      }
+    });
+    if (index >= 0) region({ props: s.props.filter((_, i) => i !== index) });
+  } else region({ props: [...s.props, [x, z, kind, 1, 0]] });
+}
+function streamFrame() {
+  if (!stream) return;
+  const p = playing ? player.position : orbit.target;
+  stream.update(p.x, p.z);
+  key.target.position.copy(p);
+  key.position.copy(p).add(sunOffset);
+  const label =
+    stream.chunks.size +
+    " tiles · " +
+    stream.count +
+    " instances · " +
+    Math.round(p.x) +
+    " / " +
+    Math.round(p.z);
+  if ($("tiles").textContent !== label) $("tiles").textContent = label;
+}
+const sunOffset = new T.Vector3(22, 33, 12);
+
 let list = validate(standalone || demo),
   selected = 0,
   mode = "orbit",
@@ -171,6 +334,7 @@ function controls() {
 }
 function refresh() {
   lighting();
+  extras();
   updateTarget();
   tool.detach();
   const old = new Map(root.children.map((o) => [o.name, o]));
@@ -186,6 +350,7 @@ function refresh() {
       o.rotation.set(...[a.rx, a.ry, a.rz].map(T.MathUtils.degToRad));
     } else {
       o = model(a);
+      attachMaps(o, a);
       if (!playing) o.userData.sourceKey = key;
     }
     for (let m of [o.material].flat()) m.wireframe = wire && !playing;
@@ -366,19 +531,34 @@ function panel() {
     parent.append(l);
     return input;
   }
-  title("INSPECTOR　/　" + a.type);
+  title("INSPECTOR　/　" + (a.raw ? "GLB" : a.type));
   field(p, "이름", "id", "text");
   if (a.type === "Terrain")
     field(p, "시드", "seed", "number", a.seed ?? 42).step = 1;
   let actions = row();
   button(actions, "복제", () =>
     add(a.type, {
-      ...Object.fromEntries(Object.entries(a).filter(([k]) => k !== "id")),
+      ...Object.fromEntries(
+        Object.entries(a).filter(
+          ([k]) => !["id", "region", "skyHDR", "exposure"].includes(k),
+        ),
+      ),
       role: a.role === "Player" ? "Prop" : a.role,
       x: a.x + 2,
     }),
   );
-  button(actions, "삭제", () => commit(list.filter((v) => v !== a)));
+  button(actions, "삭제", () => {
+    const next = list.filter((v) => v !== a);
+    if (a === list[0] && next.length)
+      next[0] = {
+        ...next[0],
+        region: a.region,
+        skyHDR: a.skyHDR,
+        exposure: a.exposure,
+        light: a.light,
+      };
+    commit(next);
+  });
   button(actions, "초점", focus);
   for (let [name, keys] of [
     ["POSITION", ["x", "y", "z"]],
@@ -404,6 +584,52 @@ function panel() {
       ] = +input.value);
   }
   if (a.type === "Sketch") field(p, "두께", "depth");
+  title("SURFACE　/　표면 질감");
+  const preset = document.createElement("select");
+  for (const [id, name] of [
+    ["", "기본"],
+    ["alloy", "헤어라인 금속"],
+    ["stone", "석재"],
+  ])
+    preset.add(new Option(name, id));
+  preset.value = a.surface || "";
+  preset.onchange = () =>
+    edit({
+      surface: preset.value,
+      metal: preset.value === "alloy" ? 0.88 : 0.08,
+      rough: preset.value === "alloy" ? 0.33 : 0.85,
+    });
+  p.append(preset);
+  const tex = row();
+  for (const [id, name] of [
+    ["map", "기본색"],
+    ["normalMap", "노멀"],
+    ["roughnessMap", "거칠기"],
+    ["metalnessMap", "금속성"],
+  ]) {
+    button(tex, (a.maps?.[id] ? "✓ " : "") + name, () =>
+      chooseFile("image/png,image/jpeg,image/webp", 8e6, async (data) => {
+        const img = new Image();
+        img.src = data;
+        await img.decode();
+        if (Math.max(img.width, img.height) > 4096)
+          throw Error("텍스처 최대 4096px");
+        if (a !== current() || proposal || playing) return;
+        edit({
+          maps: { ...a.maps, [id]: data },
+          ...(id === "map"
+            ? { color: "#ffffff" }
+            : id === "metalnessMap"
+              ? { metal: 1 }
+              : id === "roughnessMap"
+                ? { rough: 1 }
+                : {}),
+        });
+      }),
+    );
+  }
+  if (a.maps) button(tex, "맵 제거", () => edit({ maps: undefined }));
+
   title("GAME　/　역할");
   let sel = document.createElement("select");
   roles.forEach((v, i) =>
@@ -556,6 +782,7 @@ view.addEventListener("click", (e) => {
     },
     cam,
   );
+  if (stream && !proposal && $("placement").value) return place(ray);
   let hit = ray.intersectObjects(root.children, false)[0];
   if (hit && !proposal) {
     selected = root.children.indexOf(hit.object);
@@ -677,6 +904,12 @@ $("extrude").onclick = () => draw("Sketch");
 const plugins = new Map();
 window.monegi = {
   read: () => structuredClone(list),
+  stats: () => ({
+    chunks: stream?.chunks.size || 0,
+    instances: stream?.count || 0,
+    drawCalls: r.info.render.calls,
+    triangles: r.info.render.triangles,
+  }),
   run: (commands) => {
     if (playing || proposal) throw Error("Stop first");
     let next = apply(list, commands);
@@ -730,6 +963,25 @@ function download(name, data) {
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 }
 $("save").onclick = () => download("scene.json", JSON.stringify(list, null, 2));
+$("import").onclick = () => {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".glb";
+  input.onchange = async () => {
+    try {
+      const file = input.files[0];
+      if (!file) return;
+      if (file.size > 32e6) throw Error("GLB 최대 32 MB");
+      const parts = await importGLB(await file.arrayBuffer(), list);
+      if (playing || proposal) return;
+      commit([...list, ...parts], list.length);
+      focus();
+    } catch (e) {
+      alert(e.message);
+    }
+  };
+  input.click();
+};
 $("open").onclick = () => $("file").click();
 $("file").onchange = async (e) => {
   try {
@@ -743,7 +995,12 @@ $("file").onchange = async (e) => {
 $("glb").onclick = async () => {
   try {
     let scene = new T.Scene();
-    list.forEach((a) => scene.add(model(a)));
+    list.forEach((a) => {
+      const o = model(a);
+      attachMaps(o, a);
+      scene.add(o);
+    });
+    await prepareImages(scene);
     scene.updateMatrixWorld(true);
     download(
       "Monegi.glb",
@@ -788,6 +1045,9 @@ function play() {
   physics?.dispose();
   if (!ready()) return;
   playing = standalone ? true : !playing;
+  stream?.dispose();
+  stream = null;
+  previousRegion = null;
   preview = false;
   animating = false;
   $("anim").textContent = "▶";
@@ -819,7 +1079,9 @@ function play() {
   player = root.children[list.findIndex((a) => a.role === "Player")];
   physics = simulation(list, root.children, world);
   score = 0;
-  total = list.filter((v) => v.role === "Pickup").length;
+  total =
+    list.filter((v) => v.role === "Pickup").length +
+    (list[0]?.region?.props.filter((v) => v[2] === "gem").length || 0);
   $("score").textContent = total ? "◆ 0 / " + total : "자유 이동";
 }
 $("play").onclick = play;
@@ -857,10 +1119,25 @@ function tick(dt, t) {
     p = player.position;
   const dx = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft") + stick[0],
     dz = held("KeyS", "ArrowDown") - held("KeyW", "ArrowUp") + stick[1],
-    speed = 5 / Math.max(1, Math.hypot(dx, dz));
+    speed =
+      (stream ? (keys.has("ShiftLeft") ? 32 : 13) : 5) /
+      Math.max(1, Math.hypot(dx, dz));
 
   if (!over) {
     physics.step(dt, dx * speed, dz * speed);
+    if (stream) {
+      p.y =
+        list.find((a) => a.role === "Player").y +
+        altitude(p.x, p.z, stream.options.seed) +
+        2;
+      const hits = stream.collect(p.x, p.z);
+      if (hits) {
+        score += hits;
+        over = score === total;
+        $("score").textContent =
+          (over ? "CLEAR  " : "") + "◆ " + score + " / " + total;
+      }
+    }
     for (let i = 0; i < list.length; i++) {
       let a = list[i],
         o = root.children[i];
@@ -910,7 +1187,19 @@ function tick(dt, t) {
     map.arc(x, y, role === "Player" ? 5 : 3, 0, Math.PI * 2);
     map.fill();
   }
-  cam.position.copy(p).add(new T.Vector3(0, 10, 12));
+  if (stream) {
+    map.fillStyle = "#fed960";
+    for (const o of stream.gems.values())
+      map.fillRect(
+        T.MathUtils.clamp(62 + 2 * (o.position.x - p.x), 2, 118),
+        T.MathUtils.clamp(62 + 2 * (o.position.z - p.z), 2, 118),
+        4,
+        4,
+      );
+  }
+  cam.position
+    .copy(p)
+    .add(stream ? new T.Vector3(0, 1.75, 8.5) : new T.Vector3(0, 10, 12));
   cam.lookAt(p);
 }
 function keyframe(remove) {
@@ -964,6 +1253,7 @@ function frame(ms) {
           ((current().pose[i] || 0) * Math.PI) / 180 +
           0.12 * Math.sin(t * 3 - i * 0.6)),
     );
+  streamFrame();
   r.render(world, cam);
 }
 let pick = null,
@@ -1094,6 +1384,7 @@ $("request").onclick = async () => {
     });
     const o = model(next[selected]),
       old = object();
+    attachMaps(o, next[selected]);
     root.remove(old);
     root.add(o);
     root.children.splice(root.children.indexOf(o), 1);

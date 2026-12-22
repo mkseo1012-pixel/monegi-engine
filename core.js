@@ -1,3 +1,5 @@
+import { decode } from "./raw.js";
+import { validMaps } from "./surface.js";
 import { terrain } from "./landscape.js";
 import { mannequin, humanRig } from "./rig.js";
 import { sculpt, validateEdits } from "./mesh.js";
@@ -50,7 +52,7 @@ export function item(type, id, patch = {}) {
   };
 }
 export function validate(list) {
-  check(Array.isArray(list) && list.length <= 128, "Maximum 128 objects");
+  check(Array.isArray(list) && list.length <= 512, "Maximum 512 actors");
   const ids = new Set();
   for (const a of list) {
     check(
@@ -65,6 +67,61 @@ export function validate(list) {
     );
     ids.add(a.id);
     validateEdits(a.edits);
+    if (a.raw !== undefined) {
+      if (a.type !== "Box") throw Error("GLB type");
+      decode(a.raw).dispose();
+    }
+    if (a.surface !== undefined)
+      check(
+        ["", "alloy", "stone", "soil"].includes(a.surface),
+        "Invalid surface",
+      );
+    if (a.maps !== undefined) check(validMaps(a.maps), "Invalid PBR maps");
+    if (a.skyHDR !== undefined)
+      check(
+        typeof a.skyHDR === "string" &&
+          a.skyHDR.length < 34e6 &&
+          /^data:[^,]{0,100};base64,/.test(a.skyHDR),
+        "Invalid HDR",
+      );
+    if (a.exposure !== undefined)
+      check(
+        Number.isFinite(a.exposure) && a.exposure >= 0.1 && a.exposure <= 4,
+        "Invalid exposure",
+      );
+    if (a.region !== undefined) {
+      const w = a.region;
+      check(
+        w &&
+          Number.isInteger(w.seed) &&
+          [1, 2, 3, 4].includes(w.radius) &&
+          Number.isInteger(w.density) &&
+          w.density >= 0 &&
+          w.density <= 160 &&
+          Array.isArray(w.props) &&
+          w.props.length <= 100000,
+        "Invalid world settings",
+      );
+      const gems = new Set();
+      for (const row of w.props) {
+        check(
+          Array.isArray(row) &&
+            row.length === 5 &&
+            ["pine", "rock", "gem"].includes(row[2]) &&
+            [row[0], row[1], row[3], row[4]].every(
+              (v) => Number.isFinite(v) && Math.abs(v) <= 100000,
+            ) &&
+            row[3] > 0 &&
+            row[3] <= 20,
+          "Invalid placement",
+        );
+        if (row[2] === "gem") {
+          const id = row[0] + ":" + row[1];
+          check(!gems.has(id), "Duplicate pickup");
+          gems.add(id);
+        }
+      }
+    }
     if (a.seed !== undefined)
       check(Number.isInteger(a.seed) && Math.abs(a.seed) < 1e7, "Invalid seed");
     if (a.light !== undefined)
@@ -137,13 +194,17 @@ export function validate(list) {
               ? 0.02
               : ["metal", "rough", "bones"].includes(k)
                 ? 0
-                : -1000) &&
+                : ["x", "z"].includes(k)
+                  ? -100000
+                  : -1000) &&
           v <=
             (scale || k === "depth"
               ? 20
               : ["metal", "rough"].includes(k)
                 ? 1
-                : 1000),
+                : ["x", "z"].includes(k)
+                  ? 100000
+                  : 1000),
         "Invalid " + k,
       );
     }
@@ -324,7 +385,7 @@ export function model(a) {
       g = rocket();
       break;
     case "Box":
-      g = new T.BoxGeometry(1.6, 1.6, 1.6, 8, 16, 8);
+      g = a.raw ? decode(a.raw) : new T.BoxGeometry(1.6, 1.6, 1.6, 8, 16, 8);
       break;
     case "Sphere":
       g = new T.SphereGeometry(1, 64, 48);
