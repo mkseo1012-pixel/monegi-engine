@@ -1,3 +1,4 @@
+import { construct } from "./construction.js";
 import { Atmosphere, defaults } from "./atmosphere.js";
 import { importGLB } from "./assets.js";
 import { expedition } from "./examples.js";
@@ -250,9 +251,31 @@ $("seed").onchange = (e) => region({ seed: +e.target.value });
 $("jump").onclick = () => {
   const x = T.MathUtils.clamp(+$("gotoX").value, -100000, 100000),
     z = T.MathUtils.clamp(+$("gotoZ").value, -100000, 100000);
-  orbit.target.set(x, altitude(x, z, list[0].region.seed), z);
+  orbit.target.set(x, altitude(x, z, list[0].region), z);
   cam.position.copy(orbit.target).add(new T.Vector3(15, 20, 25));
   orbit.update();
+};
+$("terrainOpen").onclick = () => {
+  if (!list.length || !stream)
+    return alert("먼저 오픈 월드 샘플을 열거나 스트리밍을 켜세요.");
+  $("toolChoice").value = $("placement").value;
+  $("terrainPanel").showModal();
+};
+$("chooseTerrain").onclick = () => {
+  $("placement").value = $("toolChoice").value;
+  $("brush").value = "";
+  mode = "orbit";
+  orbit.enabled = true;
+  controls();
+  $("terrainPanel").close();
+};
+$("placement").onchange = () => {
+  if ($("placement").value) {
+    $("brush").value = "";
+    mode = "orbit";
+    orbit.enabled = true;
+    controls();
+  }
 };
 function place(ray) {
   const hit = ray.intersectObjects(
@@ -263,6 +286,34 @@ function place(ray) {
   const { x, z } = hit.point,
     s = list[0].region,
     kind = $("placement").value;
+  if (["raise", "lower", "level"].includes(kind)) {
+    const radius = +$("brushSize").value;
+    const amount =
+      kind === "level"
+        ? altitude(x, z, s)
+        : (kind === "raise" ? 1 : -1) * +$("heightStep").value;
+    return region({
+      stamps: [
+        ...(s.stamps || []),
+        [x, z, radius, amount, kind === "level" ? "level" : "delta"],
+      ],
+    });
+  }
+  if (["house", "wall", "gate", "tower"].includes(kind)) {
+    try {
+      const next = construct(
+        list,
+        kind,
+        Math.round(x / 2) * 2,
+        Math.round(z / 2) * 2,
+        +$("turn").value,
+      );
+      commit(next, list.length);
+    } catch (e) {
+      alert(e.message);
+    }
+    return;
+  }
   if (kind === "remove") {
     let index = -1,
       best = 4;
@@ -1150,7 +1201,7 @@ function tick(dt, t) {
     if (stream) {
       p.y =
         list.find((a) => a.role === "Player").y +
-        altitude(p.x, p.z, stream.options.seed) +
+        altitude(p.x, p.z, stream.options) +
         2;
       const hits = stream.collect(p.x, p.z);
       if (hits) {

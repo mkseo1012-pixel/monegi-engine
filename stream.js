@@ -4,13 +4,24 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { materialMaps } from "./surface.js";
 export const SIZE = 64;
 export function altitude(x, z, seed) {
-  const d = seed * 0.071;
+  const opts = typeof seed === "object" ? seed : null;
+  const d = (opts?.seed ?? seed) * 0.071;
   const hills =
     Math.sin(x * 0.024 + d) * Math.cos(z * 0.031 - d) * 6 +
     Math.sin(0.061 * x - 0.049 * z) * 1.85 +
     Math.cos(0.13 * x + 0.053 * z) * 0.38;
   const ridge = 13 * Math.pow(Math.abs(Math.sin(x * 0.012 + z * 0.007 + d)), 3);
-  return (hills + ridge) * T.MathUtils.smoothstep(Math.abs(x), 4, 42) - 2;
+  let h = (hills + ridge) * T.MathUtils.smoothstep(Math.abs(x), 4, 42) - 2;
+  if (opts?.stamps)
+    for (const [px, pz, r, v, mode] of opts.stamps) {
+      const dx = x - px,
+        dz = z - pz;
+      if (Math.abs(dx) > r || Math.abs(dz) > r) continue;
+      const w =
+        1 - T.MathUtils.smoothstep(Math.sqrt(dx * dx + dz * dz) / r, 0.12, 1);
+      h += w * (mode === "level" ? v - h : v);
+    }
+  return h;
 }
 export function plan(x, z, radius = 3) {
   const out = new Map(),
@@ -159,7 +170,10 @@ export class Stream {
   create(key, { ix, iz, lod }) {
     const { seed, density } = this.options,
       group = new T.Group();
-    const tile = new T.Mesh(ground(ix, iz, lod, seed), this.materials.ground);
+    const tile = new T.Mesh(
+      ground(ix, iz, lod, this.options),
+      this.materials.ground,
+    );
     tile.receiveShadow = true;
     tile.userData.tile = true;
     group.add(tile);
@@ -170,7 +184,7 @@ export class Stream {
       const id = x + ":" + z;
       if (this.collected.has(id) || this.gems.has(id)) continue;
       const gem = new T.Mesh(this.gemGeo, this.gemMat);
-      gem.position.set(x, altitude(x, z, seed) + 2, z);
+      gem.position.set(x, altitude(x, z, this.options) + 2, z);
       gem.scale.y = 1.7;
       gem.userData.gem = id;
       group.add(gem);
@@ -188,7 +202,7 @@ export class Stream {
       m.receiveShadow = lod === 0;
       const dummy = new T.Object3D();
       batch.forEach(([x, z, kind, s, angle], i) => {
-        dummy.position.set(x, altitude(x, z, seed) - 0.16, z);
+        dummy.position.set(x, altitude(x, z, this.options) - 0.16, z);
         dummy.rotation.set(0, angle, 0);
         dummy.scale.set(s, kind === "rock" ? s * 0.72 : s, s);
         dummy.updateMatrix();

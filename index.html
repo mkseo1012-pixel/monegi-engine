@@ -11,8 +11,8 @@
 @media(max-width:740px){#tiles{top:48px;font-size:9px}.run #tiles{top:auto;bottom:50px}}
 #tools{display:grid;grid-template-columns:1fr 1fr;gap:5px}#tools button{font-size:12px}dialog label span{min-width:110px}dialog input[type=checkbox]{flex:none;width:20px;height:20px}dialog p{line-height:1.55;color:#b8c2ce}dialog{max-height:88vh;overflow:auto}dialog button{margin:4px 0}#tools button:hover{color:var(--a)}
 </style>
-<header><i>///</i><b>monegi engine</b><small>1.2</small><span class="flex"></span><button id="undo">↶</button><button id="redo">↷</button><button id="ai">JSON</button><button id="assistant">✦ Agent</button><button id="open">열기</button><button id="save">저장</button><button id="glb">GLB ↓</button><button id="game">게임 빌드</button><button id="play">▶ 실행</button></header>
-<aside><h4>STUDIO　/　도구</h4><div id="tools"><button id="skyOpen">☀ 환경</button></div><h4>SCENE　 /　장면</h4><button id="expedition" class="on" style="width:100%;margin-bottom:6px">오픈 월드 ↗</button><button id="valley" style="width:100%;margin-bottom:10px">산악 게임 샘플 ↗</button><div id="tree"></div><hr><h4>CREATE　 /　모델링</h4><button class="on" id="draw" style="width:100%;margin-bottom:8px">✎　스케치 → 3D</button><div id="add"></div><button id="import" style="width:100%;margin-top:6px">GLB 가져오기</button><hr><h4>WORLD　/　환경</h4><select id="lighting"><option value="studio">스튜디오</option><option value="day">맑은 낮</option><option value="dusk">해질녘</option><option value="night">달빛</option></select><div id="outdoor">
+<header><i>///</i><b>monegi engine</b><small>1.3</small><span class="flex"></span><button id="undo">↶</button><button id="redo">↷</button><button id="ai">JSON</button><button id="assistant">✦ Agent</button><button id="open">열기</button><button id="save">저장</button><button id="glb">GLB ↓</button><button id="game">게임 빌드</button><button id="play">▶ 실행</button></header>
+<aside><h4>STUDIO　/　도구</h4><div id="tools"><button id="terrainOpen">▥ 건축</button><button id="skyOpen">☀ 환경</button></div><h4>SCENE　 /　장면</h4><button id="expedition" class="on" style="width:100%;margin-bottom:6px">오픈 월드 ↗</button><button id="valley" style="width:100%;margin-bottom:10px">산악 게임 샘플 ↗</button><div id="tree"></div><hr><h4>CREATE　 /　모델링</h4><button class="on" id="draw" style="width:100%;margin-bottom:8px">✎　스케치 → 3D</button><div id="add"></div><button id="import" style="width:100%;margin-top:6px">GLB 가져오기</button><hr><h4>WORLD　/　환경</h4><select id="lighting"><option value="studio">스튜디오</option><option value="day">맑은 낮</option><option value="dusk">해질녘</option><option value="night">달빛</option></select><div id="outdoor">
 <button id="hdr">HDR 조명</button> <button id="nohdr">해제</button>
 <label>노출<input id="exposure" type="range" min=".1" max="3" step=".05" value="1"></label>
 <button id="toggleWorld">스트리밍 켜기</button>
@@ -20,7 +20,7 @@
 <label>시드<input type="number" id="seed"></label>
 <label>거리<select id="distance"><option value="1">9구역</option><option value="2">25구역</option><option value="3">49구역</option><option value="4">81구역</option></select></label>
 <label>밀도<input type="range" id="density" min="0" max="160"></label>
-<select id="placement"><option value="">지면 클릭 · 선택</option><option value="pine">소나무 배치</option><option value="rock">바위 배치</option><option value="gem">수집품 배치</option><option value="remove">배치 지우기</option></select>
+<select id="placement"><option value="">지면 클릭 · 선택</option><option value="raise">지형 올리기</option><option value="lower">지형 내리기</option><option value="level">평탄화</option><option value="wall">성벽</option><option value="tower">탑</option><option value="gate">문</option><option value="house">주택</option><option value="pine">소나무 배치</option><option value="rock">바위 배치</option><option value="gem">수집품 배치</option><option value="remove">배치 지우기</option></select>
 <div class="row"><input type="number" placeholder="X" id="gotoX" value="0"><input type="number" placeholder="Z" id="gotoZ" value="0"><button id="jump">이동</button></div></section></div>
 <button id="land" style="width:100%;margin-top:6px">산악 지형</button><hr><h4>SCULPT　/　조각</h4><select id="brush"><option value="">선택 모드</option><option value="brush">조각 브러시</option><option value="vertex">정점 이동</option><option value="face">삼각면 이동</option></select>
 <label>반경<input id="radius" type="range" min=".05" max="2" step=".05" value=".55"></label>
@@ -37,7 +37,11 @@
 <p id="message" role="status"></p><pre id="diff"></pre>
 <div id="decision" hidden><button id="accept" class="on">적용</button> <button id="reject">취소</button></div><hr></section>
 <div id="props"></div></aside><footer><strong style="color:var(--a)">● WEBGL 2</strong>　<span id="stats"></span><span class="flex"></span><span id="status">Ready</span></footer>
-<dialog id="skyPanel"><b>환경 · 시간과 날씨</b><p>시간은 24시간 기준입니다. 하루 길이를 0으로 지정하면 시간이 멈춥니다.</p>
+<dialog id="terrainPanel"><b>지형과 건축</b><p>도구를 고른 뒤 원하는 지면을 클릭하세요. 건물은 2m 격자에 맞춰지고 각 부분을 따로 편집할 수 있습니다. 배치를 끝낼 때는 선택 모드로 돌아오세요.</p><select id="toolChoice"><option value="">지면 클릭 · 선택</option><option value="raise">지형 올리기</option><option value="lower">지형 내리기</option><option value="level">평탄화</option><option value="wall">성벽</option><option value="tower">탑</option><option value="gate">문</option><option value="house">주택</option><option value="pine">소나무 배치</option><option value="rock">바위 배치</option><option value="gem">수집품 배치</option><option value="remove">배치 지우기</option></select>
+<label><span>지형 반경 (m)</span><input type="number" value="12" min="2" max="80" id="brushSize"></label>
+<label><span>높이 변화 (m)</span><input type="number" value="2" min=".1" max="20" id="heightStep"></label>
+<label><span>건물 방향</span><select id="turn"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></label>
+<button id="chooseTerrain" class="on">도구 선택</button></dialog><dialog id="skyPanel"><b>환경 · 시간과 날씨</b><p>시간은 24시간 기준입니다. 하루 길이를 0으로 지정하면 시간이 멈춥니다.</p>
 <label><span>시각</span><input type="number" min="0" max="24" step=".25" id="hour"></label>
 <label><span>하루 길이 (초)</span><input type="number" min="0" max="3600" id="cycle"></label>
 <label><span>날씨</span><select id="weather"><option value="clear">맑음</option><option value="mist">안개</option><option value="rain">비</option><option value="snow">눈</option></select></label>

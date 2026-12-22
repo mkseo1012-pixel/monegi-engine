@@ -104,6 +104,22 @@ export function validate(list) {
           w.props.length <= 100000,
         "Invalid world settings",
       );
+      if (w.stamps !== undefined)
+        check(
+          Array.isArray(w.stamps) &&
+            w.stamps.length <= 256 &&
+            w.stamps.every(
+              (t) =>
+                Array.isArray(t) &&
+                t.length === 5 &&
+                t.slice(0, 4).every(Number.isFinite) &&
+                t[2] >= 2 &&
+                t[2] <= 80 &&
+                Math.abs(t[3]) <= 200 &&
+                ["level", "delta"].includes(t[4]),
+            ),
+          "지형 편집은 최대 256회입니다.",
+        );
       const gems = new Set();
       for (const row of w.props) {
         check(
